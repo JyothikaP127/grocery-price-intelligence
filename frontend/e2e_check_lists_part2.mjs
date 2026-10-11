@@ -44,13 +44,13 @@ try {
   await page.fill("#register-name", "Lists Tester 2");
   await page.fill("#register-email", email);
   await page.fill("#register-password", password);
-  await page.click('main form button[type="submit"]');
+  await page.click('main form button[type="submit"]', { timeout: TIMEOUT });
   await waitForPath("/", TIMEOUT);
 
   await page.goto(`${BASE}/shopping-lists`, { timeout: TIMEOUT });
   const listName = `E2E list2 ${Date.now()}`;
   await page.fill("#new-shopping-list-name", listName);
-  await page.click('button:has-text("Create list")');
+  await page.click('button:has-text("Create list")', { timeout: TIMEOUT });
   await waitForPathPrefix("/shopping-lists/", TIMEOUT);
 
   await page.fill("#add-product-search", "Onion");
@@ -60,10 +60,10 @@ try {
   assert(true, "setup complete: list with 1 item created");
 
   console.log("12. Rename the list");
-  await page.click("text=rename");
+  await page.click("text=rename", { timeout: TIMEOUT });
   const renamedName = `${listName} (renamed)`;
   await page.fill("#list-name", renamedName);
-  await page.click('button:has-text("Save")');
+  await page.click('button:has-text("Save")', { timeout: TIMEOUT });
   await waitForText(renamedName);
   assert(true, "list renamed");
 
@@ -73,7 +73,7 @@ try {
   assert(true, "item removed, empty state shown");
 
   console.log("14. Delete the list");
-  await page.click('button:has-text("Delete list")');
+  await page.click('button:has-text("Delete list")', { timeout: TIMEOUT });
   await waitForPath("/shopping-lists", TIMEOUT);
   const stillListed = await page.locator(`text=${renamedName}`).count();
   assert(stillListed === 0, "deleted list no longer appears");
@@ -86,7 +86,8 @@ try {
 
   console.log("16. Logout");
   await page.goto(`${BASE}/`, { timeout: TIMEOUT });
-  await page.click("text=Log out");
+  await page.waitForSelector("text=Log out", { timeout: TIMEOUT }); // auth bootstrap may still be resolving
+  await page.click("text=Log out", { timeout: TIMEOUT });
   await waitForPath("/login", TIMEOUT);
   assert(true, "logged out");
 

@@ -55,7 +55,7 @@ try {
   await page.fill("#register-name", "Lists Tester");
   await page.fill("#register-email", email);
   await page.fill("#register-password", password);
-  await page.click('main form button[type="submit"]');
+  await page.click('main form button[type="submit"]', { timeout: TIMEOUT });
   await waitForPath("/", TIMEOUT);
   assert(true, "registered + auto-logged-in");
 
@@ -95,7 +95,7 @@ try {
   await page.goto(`${BASE}/shopping-lists`, { timeout: TIMEOUT });
   const listName = `E2E list ${Date.now()}`;
   await page.fill("#new-shopping-list-name", listName);
-  await page.click('button:has-text("Create list")');
+  await page.click('button:has-text("Create list")', { timeout: TIMEOUT });
   await waitForPathPrefix("/shopping-lists/", TIMEOUT);
   assert(true, "list created and opened");
 
@@ -157,7 +157,7 @@ try {
   assert(true, "Estimated Total section renders");
 
   console.log("10. View basket comparison");
-  await page.click('button:has-text("Compare sources")');
+  await page.click('button:has-text("Compare sources")', { timeout: TIMEOUT });
   await waitForText("Buy Everything From One Source");
   await waitForText("Cheapest Among Available Demo Prices");
   assert(true, "basket comparison renders both sections");
