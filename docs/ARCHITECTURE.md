@@ -1,6 +1,6 @@
 # Grocery Price Intelligence Platform — System Specification
 
-Status: **Phases 0–2 complete and verified in production.** Phase 3 not started.
+Status: **Phases 0–3 complete and verified in production.** Phase 4 not started.
 Last updated: 2026-10-11
 
 This document is the single source of truth for architecture decisions on this
@@ -117,13 +117,19 @@ project1/
 │   ├── requirements.txt
 │   ├── .env.example
 │   └── Dockerfile
-├── frontend/                        # Vite + React + Tailwind. Phase 2: auth foundation only
+├── frontend/                        # Vite + React + Tailwind. Phase 3: full browse/compare UI
 │   ├── src/
 │   │   ├── api/client.js            # centralized API client: base URL, auth header, refresh-on-401
-│   │   ├── context/AuthContext.jsx  # in-memory access token + auth status
-│   │   ├── components/ProtectedRoute.jsx
-│   │   └── pages/                   # Login, Register, Home, Profile (full app UI: later phases)
-│   └── e2e_check.mjs                # manual Playwright script verifying the auth flow in a real browser
+│   │   ├── services/catalog.js      # the only module building requests to /products,/prices,etc.
+│   │   ├── hooks/                   # useCategories, useProduct, usePriceComparison, useDebouncedValue...
+│   │   ├── context/                 # AuthContext (Phase 2), AreaContext (Phase 3)
+│   │   ├── layouts/MainLayout.jsx   # Navbar + <Outlet/> + footer
+│   │   ├── components/              # Navbar, ProductCard, PriceTable, PriceHistoryChart, ProtectedRoute...
+│   │   ├── utils/                   # format.js, errorMessage.js, chartData.js
+│   │   └── pages/                   # Home, Products, ProductDetails, Category, Compare, PriceHistory,
+│   │                                #   Login, Register, Profile, NotFound
+│   ├── e2e_check.mjs                # Playwright: Phase 2 auth flow, in a real browser
+│   └── e2e_check_browse.mjs         # Playwright: Phase 3 browse/compare/history flow
 ├── docs/
 │   ├── ARCHITECTURE.md              # this file
 │   ├── DATABASE.md                  # schema/migrations/seed reference (Phase 1)
@@ -135,10 +141,15 @@ project1/
 
 ```
 Internet ─► Render (HTTPS, TLS terminated for you)
-              ├─► Static Site: frontend (Vite build output)        [Phase 4+]
+              ├─► Static Site: frontend (Vite build output)
+              │     VITE_API_BASE_URL baked in at build time → points at the backend below
               └─► Web Service: backend (FastAPI/Uvicorn, Docker)
+                        │  CORS_ORIGINS restricted to the Static Site's exact origin
                         └─► Neon managed PostgreSQL (external to Render)
 ```
+
+Production URLs are in `README.md` (kept there, not duplicated here, so
+there's one place to update when a URL changes).
 
 No Kubernetes, no microservices — this is a 2-service + 1-database app. Render
 auto-deploys on push to `main`, which is what makes "redeploy after every
@@ -317,40 +328,77 @@ calls the Python service functions in-process (see §6).
 
 ---
 
-## 4. Frontend Pages / Components
+## 4. Frontend Pages / Components (implemented — Phase 3)
 
-*(Not built until Phase 4+. Kept here for continuity of planning.)*
-
-**Pages**
-- `/` Home (search bar, category shortcuts)
-- `/login`, `/register`, `/profile`
-- `/search` — results grid with category + area filters
-- `/products/:id` — detail: prices by source (table, lowest highlighted),
-  compare chart, price history chart, favorite button, "add to list" button
-- `/favorites`
-- `/lists`, `/lists/:id` — items, quantities, running estimated total
-- `/admin`, `/admin/products`, `/admin/price-sources`, `/admin/areas`,
-  `/admin/prices`, `/admin/categories`, `/admin/price-submissions`
-- `/chat` (plus a persistent floating widget on all pages)
+**Routes** (all under `MainLayout`: `Navbar` + `<Outlet/>` + footer disclaimer)
+- `/` — Home: hero with search + area picker, popular categories, a sample
+  of products, "how it works," and a demo-data disclaimer
+- `/products` — search/browse: debounced search, category pills, "load
+  more" pagination, loading/empty/error states
+- `/products/:id` — product detail: package info, normalized quantity,
+  price comparison table (lowest flagged), link to history
+- `/categories/:id` — thin validator that redirects to
+  `/products?category_id=...`, or shows "category not found"
+- `/compare` — a lighter, shareable entry point into the same comparison
+  view (reuses the same hook/component as the product page, doesn't
+  reimplement it)
+- `/price-history/:id` — Recharts line chart, one line per price source,
+  toggleable via the legend; code-split (`React.lazy`) since Recharts is
+  the single heaviest dependency and most visitors never open this page
+- `/login`, `/register` — public
+- `/profile` — behind `ProtectedRoute`
 - `*` — 404
 
+Guests can reach every browsing/comparison route; only `/profile` requires
+an account, per the brief ("authentication required only where the feature
+actually needs one").
+
 **Key shared components**
-- `Navbar` (includes global `AreaSelector`)
-- `ProductCard`, `ProductGrid`, `SearchBar`, `CategoryFilter`
-- `PriceTable` (per-source current prices, lowest highlighted, demo-data badge)
-- `PriceCompareChart` (bar chart, Recharts)
-- `PriceHistoryChart` (line chart, Recharts)
-- `FavoriteButton`
-- `ShoppingListItemRow`, `ShoppingListTotal`
-- `AdminDataTable` (generic CRUD table + form modal)
-- `ChatWidget` / `ChatBubble` / `ChatMessageList`
-- `ProtectedRoute`, `AdminRoute`
-- `AuthForm`
-- `DemoDataBadge` — small inline label wherever `data_source_type='seed_synthetic'`
-  data is shown, so demo data is never mistaken for a real price
+- `Navbar` — logo, nav links, inline `SearchBar` + `AreaSelector` (desktop),
+  collapsible menu (mobile), auth-aware (shows name+logout or a login link)
+- `AreaSelector`, `SearchBar` — both can legitimately appear more than once
+  on a page at once (Navbar + page content), so each uses React's `useId()`
+  rather than a hardcoded id — a real duplicate-ID bug the Playwright check
+  below caught during development
+- `ProductCard` / `ProductGrid`, `CategoryPills`
+- `PriceTable` — the comparison table; lowest price is flagged with text
+  ("✓ Lowest price") and a highlighted row, not color alone (accessibility)
+- `PriceHistoryChart` — Recharts wrapper, pivots raw price rows into one
+  column per source (`utils/chartData.js`)
+- `DemoDataBanner` — the "curated demo data, not live prices" disclaimer,
+  shown near every price display and in the footer
+- `Spinner`, `ProductGridSkeleton`/`TableRowSkeleton`, `EmptyState`,
+  `ErrorMessage` — shared loading/empty/error presentation
+- `ProtectedRoute` (Phase 2, unchanged)
+
+**Services / hooks** (the layer between pages and the API client)
+- `services/catalog.js` — the only module that builds query strings for
+  `/categories`, `/areas`, `/price-sources`, `/products`, `/prices`,
+  `/prices/compare`; caches categories/areas/price-sources in memory
+  (they rarely change) so switching pages doesn't re-fetch them
+- `hooks/useCategories`, `useProduct`, `usePriceComparison`,
+  `useSourceNames`, `useDebouncedValue` — fetch-with-loading/error-state
+  boilerplate, shared instead of duplicated per page
+- `utils/format.js` — currency/quantity/date formatting;
+  `utils/errorMessage.js` — maps an `ApiError` to copy a user should
+  actually see (never a raw stack trace); `utils/chartData.js` — history
+  rows → Recharts-shaped data
 
 **State/context**
-- `AuthContext`, `AreaContext` (selected area, persisted in `localStorage`)
+- `AuthContext` (Phase 2, unchanged)
+- `AreaContext` — selected area id persisted in `localStorage` (a UI
+  preference, not a credential — unrelated to the access/refresh token
+  rules). Defaults to the first area alphabetically until the user picks one.
+
+**Verification**: `frontend/e2e_check_browse.mjs` is a real-browser
+Playwright script covering all 15 items from the brief's manual-verification
+list (search, category browsing, area persistence, product details, price
+comparison, lowest-price flag, history chart, the no-price empty state
+against a confirmed zero-coverage product/area pair, invalid-product 404
+handling, login/logout, reload persistence, protected-route redirect, and
+mobile layout). `frontend/e2e_check.mjs` (Phase 2) was updated alongside it
+where Phase 3 changed what "logged in" looks like (Home is public now, so
+the protected-route check moved to `/profile`).
 
 ---
 
@@ -564,16 +612,14 @@ labeled as demo data wherever it's displayed.
 |---|---|---|
 | 0 | ✅ Repo + placeholder deploy to Render | Public URL responds |
 | 1 | ✅ DB schema, migrations, seed dataset, repository/service layer, read-only API (health/categories/products/areas/price-sources/prices/compare), pytest, deployed + connected to Neon | Deployed `/health`, `/products`, `/prices/compare` return real seeded data |
-| **2** | **Backend auth (register/login/refresh/logout/me, rotation + reuse detection, role field) + frontend auth foundation (login/register/profile pages, in-memory token, protected routes) + tests** | pytest (real Postgres) + a real-browser Playwright check; verified in production |
-| 3 | Favorites + shopping lists + estimate endpoints | pytest + manual verification against seeded data |
-| 4 | Frontend app shell: Navbar, AreaContext + AreaSelector, layout polish (auth foundation already exists from Phase 2) | Select an area in the browser |
-| 5 | Product browsing/search, product detail, price table, compare chart, history chart | Manually verify a product's prices/compare/history render correctly |
-| 6 | Favorites + lists UI | Create a list, add items, see a total matching manual calculation |
-| 7 | Admin dashboard (products/price-sources/areas/prices/categories + submission queue) | Admin CRUD reflected live |
-| 8 | AI chatbot: tool layer, Claude integration, `/chat` endpoint, ChatWidget | A price question's answer matches a real tool-call result |
-| 9 | Polish pass: responsive, loading/empty/error states, accessibility | Walk every page at mobile + desktop widths |
-| 10 | Documentation: `/export transcript.md` → turn-by-turn HTML viewer, finalize README | Viewer opens, every turn expands/collapses |
-| 11+ | Advanced features (§9), time permitting | Each ships with its own test pass |
+| 2 | ✅ Backend auth (register/login/refresh/logout/me, rotation + reuse detection, role field) + frontend auth foundation (login/register/profile pages, in-memory token, protected routes) + tests | pytest (real Postgres) + a real-browser Playwright check; verified in production |
+| **3** | **Core discovery UI: Navbar/AreaContext/layout, search + category browsing, product details, price comparison, price history (Recharts), demo-data labeling throughout, auth wired into the new UI, frontend deployed to Render Static Site** | pytest unchanged (47/47); two real-browser Playwright scripts covering all 15 manual-verification items; verified in production end-to-end |
+| 4 | Favorites + shopping lists + estimate endpoints (backend + UI) | pytest + manual verification against seeded data |
+| 5 | Admin dashboard (products/price-sources/areas/prices/categories + submission queue) | Admin CRUD reflected live |
+| 6 | AI chatbot: tool layer, Claude integration, `/chat` endpoint, ChatWidget | A price question's answer matches a real tool-call result |
+| 7 | Polish pass: deeper accessibility/perf audit beyond what Phase 3 already covers | Walk every page at mobile + desktop widths |
+| 8 | Documentation: `/export transcript.md` → turn-by-turn HTML viewer, finalize README | Viewer opens, every turn expands/collapses |
+| 9+ | Advanced features (§9), time permitting | Each ships with its own test pass |
 
 Each phase ends with: tests passing, a redeploy, and a short check-in before
 moving on.
@@ -607,6 +653,20 @@ moving on.
 - JWT access tokens carry only `sub`/`type`/`iat`/`exp` — no role/email —
   so `get_current_user` re-reads the DB every request, keeping
   disable/role-change effective immediately rather than after token expiry.
+- Home (`/`) is now public, not behind `ProtectedRoute` — a deliberate
+  Phase 3 change (guest browsing is a stated requirement), not a regression.
+  Only `/profile` still requires an account.
+- `AreaSelector`/`SearchBar` use React's `useId()` instead of a hardcoded
+  `id` — both components legitimately render more than once on the same
+  page at a time (Navbar + page content), and a hardcoded id produced
+  invalid duplicate-ID HTML. Caught by the Phase 3 Playwright script during
+  development, not shipped.
+- `/categories/:id` is a thin validate-and-redirect to
+  `/products?category_id=...` rather than a second implementation of the
+  product grid/filter UI — one search/filter implementation, two entry points.
+- `/compare` reuses the exact same `usePriceComparison` hook and `PriceTable`
+  component as `/products/:id` — it's a lighter, shareable URL into the same
+  view, not a parallel comparison engine.
 
 **Resolved — needs a live Postgres instance before migrations/seed/tests
 can run (Phase 1):**

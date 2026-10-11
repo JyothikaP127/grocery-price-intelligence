@@ -23,10 +23,10 @@ try {
   await page.fill('input[type="text"]', fullName);
   await page.fill('input[type="email"]', email);
   await page.fill('input[type="password"]', password);
-  await page.click('button[type="submit"]');
+  await page.click('main form button[type="submit"]');
   await page.waitForURL(`${BASE}/`, { timeout: 20000 });
   assert(true, "register + auto-login redirected to /");
-  assert((await page.textContent("h1")).includes(fullName), "home page greets the registered user by name");
+  assert((await page.textContent("header")).includes(fullName), "navbar shows the registered user's name");
 
   console.log("2. No tokens in localStorage/sessionStorage");
   const localStorageDump = await page.evaluate(() => JSON.stringify(window.localStorage));
@@ -47,9 +47,11 @@ try {
 
   console.log("5. Authenticated state survives a page reload (silent refresh)");
   await page.reload();
-  await page.waitForSelector("h1", { timeout: 20000 });
-  const h1AfterReload = await page.textContent("h1");
-  assert(h1AfterReload.includes(fullName), "still authenticated after reload, via /auth/refresh");
+  await page.waitForSelector("header", { timeout: 20000 });
+  await page.waitForFunction((name) => document.querySelector("header").textContent.includes(name), fullName, {
+    timeout: 20000,
+  });
+  assert(true, "still authenticated after reload, via /auth/refresh");
   assert(page.url() === `${BASE}/`, "did not get bounced to /login on reload");
 
   console.log("6. Profile page shows correct data");
@@ -68,14 +70,16 @@ try {
   assert(!refreshCookieAfterLogout || refreshCookieAfterLogout.value === "", "refresh cookie cleared after logout");
 
   console.log("8. Protected route redirects when logged out");
-  await page.goto(`${BASE}/`);
+  // "/" is intentionally public as of Phase 3 (guest browsing) — "/profile"
+  // is the route that's still actually behind ProtectedRoute.
+  await page.goto(`${BASE}/profile`);
   await page.waitForURL(`${BASE}/login`, { timeout: 20000 });
-  assert(true, "visiting / while logged out redirects to /login");
+  assert(true, "visiting /profile while logged out redirects to /login");
 
   console.log("9. Wrong password shows an error and does not navigate");
   await page.fill('input[type="email"]', email);
   await page.fill('input[type="password"]', "totally-wrong-password");
-  await page.click('button[type="submit"]');
+  await page.click('main form button[type="submit"]');
   await page.waitForSelector("p.text-red-600", { timeout: 20000 });
   assert(page.url() === `${BASE}/login`, "stayed on /login after a failed attempt");
   const errorText = await page.textContent("p.text-red-600");
@@ -83,9 +87,12 @@ try {
 
   console.log("10. Correct login works again");
   await page.fill('input[type="password"]', password);
-  await page.click('button[type="submit"]');
-  await page.waitForURL(`${BASE}/`, { timeout: 20000 });
-  assert(true, "re-login succeeded");
+  await page.click('main form button[type="submit"]');
+  // Redirects to /profile, not /: the login page preserves location.state.from
+  // from step 8's redirect-with-state, which is the correct "return to where
+  // you were going" behavior, not a bug.
+  await page.waitForURL(`${BASE}/profile`, { timeout: 20000 });
+  assert(true, "re-login succeeded and returned to the originally-requested page");
 
   console.log("\nALL CHECKS PASSED");
 } finally {

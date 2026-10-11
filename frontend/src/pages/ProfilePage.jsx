@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { apiClient, ApiError } from "../api/client";
+import { apiClient } from "../api/client";
+import { toUserMessage } from "../utils/errorMessage";
 import { useAuth } from "../context/AuthContext";
 
 export function ProfilePage() {
@@ -19,7 +20,7 @@ export function ProfilePage() {
       await refreshProfile();
       setMessage({ type: "success", text: "Saved." });
     } catch (err) {
-      setMessage({ type: "error", text: err instanceof ApiError ? err.detail : "Could not save." });
+      setMessage({ type: "error", text: toUserMessage(err, "Could not save.") });
     } finally {
       setSaving(false);
     }
@@ -49,12 +50,15 @@ export function ProfilePage() {
 
       <form onSubmit={handleSave} className="mt-6 space-y-3">
         <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Display name</label>
+          <label htmlFor="profile-full-name" className="mb-1 block text-sm font-medium text-gray-700">
+            Display name
+          </label>
           <input
+            id="profile-full-name"
             type="text"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
           />
         </div>
         {message && (
@@ -65,7 +69,7 @@ export function ProfilePage() {
         <button
           type="submit"
           disabled={saving}
-          className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+          className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
         >
           {saving ? "Saving..." : "Save"}
         </button>
