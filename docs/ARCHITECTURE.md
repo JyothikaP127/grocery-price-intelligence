@@ -1,6 +1,6 @@
 # Grocery Price Intelligence Platform — System Specification
 
-Status: **Phase 0 complete (production placeholder deployed). Phase 1 in progress.**
+Status: **Phases 0–2 complete and verified in production.** Phase 3 not started.
 Last updated: 2026-10-11
 
 This document is the single source of truth for architecture decisions on this
@@ -117,7 +117,13 @@ project1/
 │   ├── requirements.txt
 │   ├── .env.example
 │   └── Dockerfile
-├── frontend/                        # (Phase 4+, not built yet)
+├── frontend/                        # Vite + React + Tailwind. Phase 2: auth foundation only
+│   ├── src/
+│   │   ├── api/client.js            # centralized API client: base URL, auth header, refresh-on-401
+│   │   ├── context/AuthContext.jsx  # in-memory access token + auth status
+│   │   ├── components/ProtectedRoute.jsx
+│   │   └── pages/                   # Login, Register, Home, Profile (full app UI: later phases)
+│   └── e2e_check.mjs                # manual Playwright script verifying the auth flow in a real browser
 ├── docs/
 │   ├── ARCHITECTURE.md              # this file
 │   ├── DATABASE.md                  # schema/migrations/seed reference (Phase 1)
@@ -348,19 +354,102 @@ calls the Python service functions in-process (see §6).
 
 ---
 
-## 5. Authentication Architecture
+## 5. Authentication Architecture (implemented — Phase 2)
 
-*(Designed now, implemented in Phase 2.)*
+### 5.1 Token design
 
-- **Password storage**: bcrypt via `passlib`.
-- **Tokens**: JWT access token (short-lived, ~15–30 min), longer-lived refresh token.
-- **Storage strategy**: access token in memory in `AuthContext`; refresh token
-  in an httpOnly, Secure, SameSite=Strict cookie — closes the common
-  XSS-token-theft hole for near-zero extra complexity versus plain
-  localStorage JWT.
-- **Authorization**: `role` column on `users` (`user` | `admin`); FastAPI
-  dependencies `get_current_user` / `require_admin`.
-- **CORS**: backend allows only the deployed frontend origin (+ localhost in dev).
+- **Access token**: a JWT (HS256, `PyJWT`), short-lived (`ACCESS_TOKEN_EXPIRE_MINUTES`,
+  default 15). Claims are deliberately minimal — `sub` (user id), `type: "access"`,
+  `iat`, `exp`. No email, role, or other PII in the token; `get_current_user`
+  always re-reads the user row from Postgres, so a role change or account
+  disable takes effect on the very next request, not after the access token
+  happens to expire.
+- **Refresh token**: NOT a JWT — an opaque high-entropy random string
+  (`secrets.token_urlsafe(48)`). Only its SHA-256 hash is ever persisted, in
+  the `refresh_tokens` table (see `docs/DATABASE.md`). A stolen database
+  dump alone is not a usable credential.
+- **Password hashing**: `bcrypt` directly (not a custom scheme). Login
+  verification always runs a bcrypt compare — against a fixed dummy hash
+  when the email doesn't exist — so response timing doesn't reveal whether
+  an account exists.
+
+### 5.2 Storage strategy
+
+- Access token: kept **in memory only**, inside the frontend's `apiClient`
+  module (`src/api/client.js`) and mirrored into `AuthContext` state for
+  rendering. Never written to `localStorage`/`sessionStorage` — verified
+  with a real-browser Playwright check (see `frontend/e2e_check.mjs`).
+- Refresh token: an **httpOnly** cookie — JavaScript cannot read it
+  (`document.cookie` never shows it), which is what makes it meaningfully
+  safer than localStorage against XSS.
+
+### 5.3 Token lifecycle
+
+```
+Login/Register → access token (JSON body) + refresh token (Set-Cookie, httpOnly)
+     │
+     ▼
+Every API call → Authorization: Bearer <access token>
+     │
+     ├─ 401 (access token expired/invalid) → frontend calls /auth/refresh
+     │        (browser sends the httpOnly cookie automatically)
+     │        → refresh token validated server-side against refresh_tokens
+     │        → OLD refresh token row revoked, NEW one issued (rotation)
+     │        → new access token + new Set-Cookie returned
+     │        → original request retried once with the new access token
+     │
+     └─ /auth/logout → current refresh token row revoked, cookie cleared
+```
+
+**Rotation + reuse detection**: every `/auth/refresh` call revokes the
+presented token and issues a new one (`replaced_by_id` links the chain).
+If an already-revoked token is ever presented again — a strong signal of
+theft/replay — the backend revokes **every** active refresh token for that
+user, not just the one being reused, forcing a fresh login everywhere.
+
+### 5.4 Cookie configuration (environment-aware)
+
+The original plan called for a blanket `SameSite=Strict` cookie. That
+doesn't actually work once frontend and backend are deployed to **different
+Render domains** — SameSite=Strict/Lax cookies are not sent on cross-site
+`fetch`/XHR requests at all, only on top-level navigations, so the browser
+would silently drop the refresh cookie on every `/auth/refresh` call in
+production. This is the one deliberate deviation from the original
+architecture doc, made because it's genuinely required for auth to work
+cross-domain:
+
+| | Local dev | Production |
+|---|---|---|
+| `Secure` | `false` (plain http works) | `true` (required) |
+| `SameSite` | `Lax` (frontend/backend share the `localhost` site, so this works even across ports) | `None` (required for a cross-site cookie to be sent on fetch/XHR at all — only valid paired with `Secure=true`) |
+| `HttpOnly` | `true` | `true` |
+| `Path` | `/auth` (scopes the cookie to only the endpoints that need it) | `/auth` |
+| `Max-Age` | `REFRESH_TOKEN_EXPIRE_DAYS` (default 30) × 86400 | same |
+
+Controlled by a single `APP_ENV=local|production` setting (`app.core.config.Settings.is_production`).
+
+### 5.5 CORS
+
+`CORS_ORIGINS` (comma-separated env var) is the explicit allow-list — never
+`"*"`, which browsers refuse to combine with `allow_credentials=True` anyway
+(required here, since the refresh cookie rides on `credentials: "include"`).
+Local dev defaults to `http://localhost:5173`; production must be set to the
+real deployed frontend origin once it exists.
+
+### 5.6 Authorization dependency
+
+`app/api/deps.py:get_current_user` is the one place that validates a bearer
+token and loads the user — every protected route depends on it rather than
+re-implementing token checks. It raises `AuthenticationError` (mapped to
+401 + `WWW-Authenticate: Bearer`) for a missing/invalid/expired token or a
+disabled user.
+
+### 5.7 Role field
+
+`users.role` (`user` | `admin`) exists per the architecture, but there is
+**no RBAC system yet** — no `require_admin` dependency, no admin endpoints.
+That's intentionally deferred to the admin-dashboard phase; building it now
+would be speculative.
 
 ---
 
@@ -474,10 +563,10 @@ labeled as demo data wherever it's displayed.
 | Phase | Deliverable | Test checkpoint |
 |---|---|---|
 | 0 | ✅ Repo + placeholder deploy to Render | Public URL responds |
-| **1** | **DB schema, migrations, seed dataset, repository/service layer, read-only API (health/categories/products/areas/price-sources/prices/compare), pytest, deployed + connected to Neon** | Deployed `/health`, `/products`, `/prices/compare` return real seeded data |
-| 2 | Backend auth: register/login/refresh/logout/me, role field, tests | pytest: register, login, hit a protected route |
+| 1 | ✅ DB schema, migrations, seed dataset, repository/service layer, read-only API (health/categories/products/areas/price-sources/prices/compare), pytest, deployed + connected to Neon | Deployed `/health`, `/products`, `/prices/compare` return real seeded data |
+| **2** | **Backend auth (register/login/refresh/logout/me, rotation + reuse detection, role field) + frontend auth foundation (login/register/profile pages, in-memory token, protected routes) + tests** | pytest (real Postgres) + a real-browser Playwright check; verified in production |
 | 3 | Favorites + shopping lists + estimate endpoints | pytest + manual verification against seeded data |
-| 4 | Frontend shell: routing, Tailwind layout, AuthContext, AreaContext, API client | Register/login/select area in the browser |
+| 4 | Frontend app shell: Navbar, AreaContext + AreaSelector, layout polish (auth foundation already exists from Phase 2) | Select an area in the browser |
 | 5 | Product browsing/search, product detail, price table, compare chart, history chart | Manually verify a product's prices/compare/history render correctly |
 | 6 | Favorites + lists UI | Create a list, add items, see a total matching manual calculation |
 | 7 | Admin dashboard (products/price-sources/areas/prices/categories + submission queue) | Admin CRUD reflected live |
@@ -507,17 +596,39 @@ moving on.
   tagged `data_source_type='seed_synthetic'` for UI labeling later.
 - Deployment: Render + Neon Postgres. LLM provider: Anthropic Claude API.
   Seed locale: India / INR, Bengaluru.
+- Auth cookie `SameSite`: `None` in production (not `Strict`, as originally
+  planned) — required once frontend and backend sit on different Render
+  domains; see §5.4. Flagged here as the one deliberate deviation from the
+  original architecture doc, made because it's genuinely load-bearing for
+  auth to function at all, not a scope-creep change.
+- Refresh tokens stored as SHA-256 hashes, never raw, in `refresh_tokens`;
+  rotation + reuse detection (§5.3) — a DB dump or a replayed old token
+  doesn't yield a live session.
+- JWT access tokens carry only `sub`/`type`/`iat`/`exp` — no role/email —
+  so `get_current_user` re-reads the DB every request, keeping
+  disable/role-change effective immediately rather than after token expiry.
 
-**Open / needs a live Postgres instance before Phase 1 can run migrations,
-seed, and tests:**
+**Resolved — needs a live Postgres instance before migrations/seed/tests
+can run (Phase 1):**
 - A reachable Postgres connection string is required — Neon (already the
   planned production DB) is the natural choice for a free dev/test database
   too. This will **not** be pasted into chat (it's a credential, and this
   session's transcript becomes a course documentation artifact) — it goes
-  directly into `backend/.env`, which stays gitignored.
+  directly into `backend/.env`, which stays gitignored. (JWT_SECRET_KEY is
+  different: it's not tied to an external account, so it can be generated
+  and written directly rather than requiring a dashboard round-trip.)
 
 **Other decisions, lower urgency:**
 - Testing approach: pytest against a real Postgres database (not SQLite),
   so schema/constraint behavior is actually validated, not just ORM logic.
+  Frontend auth flow verified with a real headless-browser Playwright script
+  (`frontend/e2e_check.mjs`), not just unit tests — the things that needed
+  checking (localStorage absence, cookie httpOnly-ness, redirect behavior)
+  only exist in a real browser.
 - Rate limiting on the future chat endpoint, since it's the one endpoint
   with a real per-call cost.
+- `npm audit` flags a moderate open-redirect advisory in `react-router` 6.x
+  (fix requires the breaking v7 upgrade) and a few build-time-only/dev-server
+  advisories (esbuild, braces/micromatch via Tailwind's glob matching) — none
+  are exploitable in the shipped static build; deferred rather than forcing
+  an unreviewed major-version bump mid-phase.

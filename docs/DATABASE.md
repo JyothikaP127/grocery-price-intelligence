@@ -1,9 +1,9 @@
-# Database Reference — Phase 1
+# Database Reference — Phases 1–2
 
 This document covers the schema, the seed-data policy, and how to actually
 run everything locally and in production. For the *why* behind the schema
-shape, see `docs/ARCHITECTURE.md` §0 and §2 — this file is the hands-on
-companion.
+shape, see `docs/ARCHITECTURE.md` §0/§2 (data model) and §5 (auth) — this
+file is the hands-on companion.
 
 ---
 
@@ -29,6 +29,7 @@ companion.
 users ──1:N──► favorites ──N:1──► products
 users ──1:N──► shopping_lists ──1:N──► shopping_list_items ──N:1──► products
 users ──1:N──► price_submissions ──N:1──► products, areas, (optional) price_sources
+users ──1:N──► refresh_tokens (self-ref via replaced_by_id, for rotation chains)
 ```
 
 The chain that matters for every price feature is:
@@ -45,7 +46,8 @@ is on that hot path.
 
 | Table | Purpose |
 |---|---|
-| `users` | Accounts. `role` distinguishes `user`/`admin`. No auth endpoints yet (Phase 2) — exists now so later tables can have real foreign keys. |
+| `users` | Accounts. `role` distinguishes `user`/`admin` (no RBAC system built on it yet). `password_hash` is bcrypt, never plaintext. `updated_at` added in Phase 2. |
+| `refresh_tokens` | One row per issued refresh token (Phase 2). Stores only a SHA-256 `token_hash`, never the raw token. `revoked_at` + `replaced_by_id` track rotation; see §3.1. |
 | `categories` | Grocery categories (Grains, Dairy, ...). Self-referential `parent_category_id` allows subcategories later without a schema change. |
 | `areas` | Curated Bengaluru localities. Flat — no city/region hierarchy yet; `(name, city)` is unique. |
 | `price_sources` | Where a price observation came from — an online retailer, platform, chain, manually curated entry, or (later) an API integration. **Not** assumed to be a physical branch. |
@@ -78,6 +80,27 @@ schema change — the data it needs already exists from day one.
 pointer to an external record once a real integration exists — it is always
 `NULL` for seed data, by design (see §4).
 
+### 3.1 Refresh-token storage (Phase 2)
+
+`refresh_tokens` follows the same "never store the sensitive thing raw"
+instinct as the rest of this schema:
+
+- The column is `token_hash` (SHA-256 hex, 64 chars), **not** the token
+  itself. The raw token exists only in the httpOnly cookie on the client and
+  briefly in server memory while handling the request. A full database dump
+  does not hand out usable sessions.
+- **Rotation**: every `/auth/refresh` call revokes the presented row
+  (`revoked_at = now()`) and creates a new one, linking them via
+  `replaced_by_id`. A full session's history is a linked chain of rows, not
+  a single mutated row — useful for audit, same append-only instinct as `prices`.
+- **Reuse detection**: if a request ever presents a token whose row already
+  has `revoked_at` set, that's treated as a replay of a stolen/rotated-out
+  token — the service revokes every active (`revoked_at IS NULL`) row for
+  that `user_id`, not just the one reused, forcing re-login everywhere.
+- `users.password_hash` is bcrypt (library: `bcrypt`, not a hand-rolled
+  scheme) — never logged, never returned by any endpoint, never stored
+  plaintext even transiently (hashing happens before the first `db.add`).
+
 ---
 
 ## 4. Seed-data policy
@@ -103,6 +126,9 @@ pointer to an external record once a real integration exists — it is always
   sources, ~82 products (distinct name+package-size rows), and 8 historical
   price points (roughly biweekly over ~14 weeks) for every
   (product, source, area) combination the seed decides to include.
+- The seed script never touches `users` or `refresh_tokens` — those are
+  real accounts, not demo data, and `--reset` must never be able to delete
+  a real user.
 
 ---
 
@@ -118,7 +144,12 @@ All commands assume `cd backend` first, and a Python 3.11 virtualenv with
    is the natural choice — same provider as production, free tier).
 3. Set `TEST_DATABASE_URL` to a **different** Postgres database/branch used
    only by pytest (it gets wiped and reseeded every test run).
-4. Never commit `.env` — it's gitignored.
+4. Set `JWT_SECRET_KEY` — generate one with
+   `python -c "import secrets; print(secrets.token_urlsafe(32))"`. The app
+   refuses to start without it. Unlike `DATABASE_URL`, this isn't tied to an
+   external account, so there's no dashboard to visit — just generate and
+   paste it into `.env`. Use a **different** secret in production than in dev.
+5. Never commit `.env` — it's gitignored.
 
 ### 5.2 Initialize the database from empty
 
@@ -165,11 +196,16 @@ run repeatedly and never touches your dev database.
 1. In Neon, create the production database (separate from any dev/test
    database) and copy its connection string.
 2. In the Render backend service's environment variables, set
-   `DATABASE_URL` to that string (and `CORS_ORIGINS` to the deployed
-   frontend origin, once it exists). Never put real credentials in `.env.example`, code, or chat/transcripts.
+   `DATABASE_URL` to that string, `JWT_SECRET_KEY` to a production-only
+   secret (never reuse the dev one), `APP_ENV=production` (this flips the
+   refresh cookie to `Secure=true; SameSite=None`, required cross-domain —
+   see `docs/ARCHITECTURE.md` §5.4), and `CORS_ORIGINS` to the deployed
+   frontend origin once it exists. Never put real credentials in
+   `.env.example`, code, or chat/transcripts.
 3. The Docker image's start command runs `alembic upgrade head` automatically
    on every boot — safe, since Alembic only applies migrations that haven't
-   run yet.
+   run yet (this is how the Phase 2 `refresh_tokens` table / `users.updated_at`
+   migration reaches production too, with no manual DDL).
 4. Seeding production is a **manual, one-time** step — it must *not* run on
    every deploy (that would mean `--reset` wiping real data on every
    restart). Run it once via Render's shell/one-off job:

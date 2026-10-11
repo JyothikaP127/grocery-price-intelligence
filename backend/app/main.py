@@ -3,11 +3,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import models  # noqa: F401  (imports every ORM model so relationship() string refs resolve)
-from app.api.routers import areas, categories, health, price_sources, prices, products
+from app.api.routers import areas, auth, categories, health, price_sources, prices, products
 from app.core.config import get_settings
-from app.services.exceptions import NotFoundError, ValidationError
+from app.services.exceptions import AuthenticationError, ConflictError, NotFoundError, ValidationError
 
 settings = get_settings()
+
+if not settings.jwt_secret_key:
+    raise RuntimeError(
+        "JWT_SECRET_KEY is not set. Add it to backend/.env (generate one with: "
+        "python -c \"import secrets; print(secrets.token_urlsafe(32))\")."
+    )
 
 app = FastAPI(title="Grocery Price Intelligence Platform API")
 
@@ -30,7 +36,22 @@ def handle_validation_error(request: Request, exc: ValidationError) -> JSONRespo
     return JSONResponse(status_code=400, content={"detail": str(exc)})
 
 
+@app.exception_handler(ConflictError)
+def handle_conflict_error(request: Request, exc: ConflictError) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+
+@app.exception_handler(AuthenticationError)
+def handle_authentication_error(request: Request, exc: AuthenticationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=401,
+        content={"detail": str(exc)},
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
 app.include_router(health.router)
+app.include_router(auth.router)
 app.include_router(categories.router)
 app.include_router(areas.router)
 app.include_router(price_sources.router)
