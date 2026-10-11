@@ -37,7 +37,7 @@ Full design detail — product model, database schema, authentication
 architecture, and the roadmap — lives in `docs/ARCHITECTURE.md` (system
 design) and `docs/DATABASE.md` (schema, migrations, seed data).
 
-## Available features (Phases 1–3)
+## Available features (Phases 1–4)
 
 - Search groceries by name, browse by category, select a Bengaluru area
 - Product detail pages: package size, brand, normalized quantity
@@ -49,11 +49,21 @@ design) and `docs/DATABASE.md` (schema, migrations, seed data).
   refresh token on the backend
 - Guest browsing: search, categories, comparison, and history work without
   an account; only the profile page requires one
+- **Favorites** — save/remove products from a product card or detail page
+- **Shopping lists** — create/rename/delete lists; add/remove products; set
+  a quantity (number of packages — "Rice 1kg × 5" means 5 packages of the
+  1kg product, not 5kg of loose rice)
+- **Estimated basket total** for a list in a chosen area, using the latest
+  available, non-future-dated price per item — unavailable items are shown,
+  never silently dropped
+- **Cross-source basket comparison** — "Buy Everything From One Source"
+  (per-source totals + coverage) and "Cheapest Among Available Demo Prices"
+  (per-item cheapest source + mixed total) — explicitly not described as a
+  real-world price guarantee, only an estimate from this project's curated data
 - A synthetic/demo-data disclaimer near every price display
 
-Not yet built (later phases): favorites, shopping lists, admin dashboard,
-AI chatbot, price alerts/prediction, live retailer integrations, maps,
-user-submitted prices.
+Not yet built (later phases): admin dashboard, AI chatbot, price
+alerts/prediction, live retailer integrations, maps, user-submitted prices.
 
 ## Local development
 
@@ -92,9 +102,16 @@ work, mobile layout works), with both dev servers running:
 
 ```
 npx playwright install chromium   # once
-node e2e_check.mjs           # Phase 2: auth flow
-node e2e_check_browse.mjs    # Phase 3: search/browse/compare/history
+node e2e_check.mjs             # Phase 2: auth flow
+node e2e_check_browse.mjs      # Phase 3: search/browse/compare/history
+node e2e_check_lists.mjs       # Phase 4 part 1: favorites, list items, estimate, compare
+node e2e_check_lists_part2.mjs # Phase 4 part 2: rename/delete/persistence/logout/mobile
 ```
+
+(Phase 4 is split into two shorter independent sessions rather than one long
+script — a single long Playwright session against the remote dev database
+proved less reliable than two short ones; see the comment at the top of
+`e2e_check_lists.mjs`.)
 
 The same checks against the live production deployment:
 

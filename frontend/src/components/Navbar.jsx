@@ -34,6 +34,16 @@ export function Navbar() {
           <NavLink to="/products" className={navLinkClass}>
             Categories
           </NavLink>
+          {status === "authenticated" && (
+            <>
+              <NavLink to="/favorites" className={navLinkClass}>
+                Favorites
+              </NavLink>
+              <NavLink to="/shopping-lists" className={navLinkClass}>
+                Lists
+              </NavLink>
+            </>
+          )}
         </nav>
 
         <div className="hidden flex-1 md:block">
@@ -97,6 +107,16 @@ export function Navbar() {
               <NavLink to="/products" className={navLinkClass} onClick={() => setMobileOpen(false)}>
                 Browse products
               </NavLink>
+              {status === "authenticated" && (
+                <>
+                  <NavLink to="/favorites" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                    Favorites
+                  </NavLink>
+                  <NavLink to="/shopping-lists" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                    Shopping Lists
+                  </NavLink>
+                </>
+              )}
             </nav>
             {status === "authenticated" ? (
               <div className="flex items-center justify-between border-t border-gray-100 pt-3">

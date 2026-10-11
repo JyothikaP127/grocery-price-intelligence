@@ -7,6 +7,7 @@ backend/.env) at a database used ONLY for tests; this fixture runs real
 Alembic migrations against it and wipes/reseeds it every session.
 """
 import os
+import uuid
 from pathlib import Path
 
 from dotenv import dotenv_values
@@ -65,3 +66,21 @@ def db() -> Session:
 @pytest.fixture
 def client() -> TestClient:
     return TestClient(app)
+
+
+@pytest.fixture
+def make_user(client: TestClient):
+    """Returns a callable that registers+logs in a fresh, unique user and
+    returns {"headers": {...Authorization...}, "email": ...}. Used by
+    favorites/shopping-list/basket tests that need one or more real,
+    independent authenticated users (e.g. to test cross-user isolation)."""
+    def _make(password: str = "correct-horse-1") -> dict:
+        email = f"test-user-{uuid.uuid4().hex}@example.com"
+        register_resp = client.post("/auth/register", json={"email": email, "password": password})
+        assert register_resp.status_code == 201, register_resp.text
+        login_resp = client.post("/auth/login", json={"email": email, "password": password})
+        assert login_resp.status_code == 200, login_resp.text
+        token = login_resp.json()["access_token"]
+        return {"headers": {"Authorization": f"Bearer {token}"}, "email": email}
+
+    return _make

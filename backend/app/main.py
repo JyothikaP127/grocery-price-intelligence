@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import models  # noqa: F401  (imports every ORM model so relationship() string refs resolve)
-from app.api.routers import areas, auth, categories, health, price_sources, prices, products
+from app.api.routers import areas, auth, categories, favorites, health, price_sources, prices, products, shopping_lists
 from app.core.config import get_settings
 from app.services.exceptions import AuthenticationError, ConflictError, NotFoundError, ValidationError
 
@@ -57,3 +57,5 @@ app.include_router(areas.router)
 app.include_router(price_sources.router)
 app.include_router(products.router)
 app.include_router(prices.router)
+app.include_router(favorites.router)
+app.include_router(shopping_lists.router)

@@ -1,6 +1,6 @@
 # Grocery Price Intelligence Platform — System Specification
 
-Status: **Phases 0–3 complete and verified in production.** Phase 4 not started.
+Status: **Phases 0–4 complete and verified in production.** Phase 5 not started.
 Last updated: 2026-10-11
 
 This document is the single source of truth for architecture decisions on this
@@ -282,31 +282,33 @@ Products
   GET    /prices                   ?product_id=&area_id=&source_id=   (raw price rows)
   GET    /prices/compare           ?product_id=&area_id=              (grouped by source, lowest flagged)
 
--- Built in Phase 1. Everything below is a later phase. --
-
-Auth
+Auth (Phase 2)
   POST   /auth/register
   POST   /auth/login              -> access token (body) + refresh token (httpOnly cookie)
   POST   /auth/refresh
   POST   /auth/logout
   GET    /auth/me
-  PATCH  /users/me
+  PATCH  /auth/me
 
-Favorites
+Favorites (Phase 4)
   GET    /favorites
-  POST   /favorites/{product_id}
-  DELETE /favorites/{product_id}
+  POST   /favorites/{product_id}             (idempotent — already-favorited is a no-op, not an error)
+  DELETE /favorites/{product_id}             (idempotent — removing a non-favorite is a no-op)
+  GET    /favorites/{product_id}/check       -> {product_id, is_favorite}
 
-Shopping lists
-  GET    /shopping-lists
+Shopping lists (Phase 4)
+  GET    /shopping-lists                      -> [{id, name, item_count, ...}]
   POST   /shopping-lists
-  GET    /shopping-lists/{id}
+  GET    /shopping-lists/{id}                 -> full detail incl. items
   PATCH  /shopping-lists/{id}
   DELETE /shopping-lists/{id}
-  POST   /shopping-lists/{id}/items
+  POST   /shopping-lists/{id}/items                        (409 if the product is already on the list)
   PATCH  /shopping-lists/{id}/items/{item_id}
   DELETE /shopping-lists/{id}/items/{item_id}
-  GET    /shopping-lists/{id}/estimate   ?area_id=
+  GET    /shopping-lists/{id}/estimate   ?area_id=&source_id=   (source_id optional; see docs/DATABASE.md §7.4)
+  GET    /shopping-lists/{id}/compare    ?area_id=               (by-source totals + cheapest-per-item)
+
+-- Everything below is a later phase. --
 
 Admin (role=admin required)
   CRUD   /admin/areas
@@ -328,7 +330,7 @@ calls the Python service functions in-process (see §6).
 
 ---
 
-## 4. Frontend Pages / Components (implemented — Phase 3)
+## 4. Frontend Pages / Components (implemented — Phases 3–4)
 
 **Routes** (all under `MainLayout`: `Navbar` + `<Outlet/>` + footer disclaimer)
 - `/` — Home: hero with search + area picker, popular categories, a sample
@@ -346,12 +348,13 @@ calls the Python service functions in-process (see §6).
   toggleable via the legend; code-split (`React.lazy`) since Recharts is
   the single heaviest dependency and most visitors never open this page
 - `/login`, `/register` — public
-- `/profile` — behind `ProtectedRoute`
+- `/profile`, `/favorites`, `/shopping-lists`, `/shopping-lists/:id` — behind
+  `ProtectedRoute` (Phase 4 adds the latter three)
 - `*` — 404
 
-Guests can reach every browsing/comparison route; only `/profile` requires
-an account, per the brief ("authentication required only where the feature
-actually needs one").
+Guests can reach every browsing/comparison route; favorites and shopping
+lists require an account (clicking a favorite heart or "Add to list" while
+logged out routes to `/login` rather than failing silently or erroring).
 
 **Key shared components**
 - `Navbar` — logo, nav links, inline `SearchBar` + `AreaSelector` (desktop),
@@ -370,12 +373,28 @@ actually needs one").
 - `Spinner`, `ProductGridSkeleton`/`TableRowSkeleton`, `EmptyState`,
   `ErrorMessage` — shared loading/empty/error presentation
 - `ProtectedRoute` (Phase 2, unchanged)
+- `FavoriteButton` (Phase 4) — a heart toggle reading/writing
+  `FavoritesContext`; used on `ProductCard` and the product detail page.
+  Redirects to `/login` if clicked while logged out, rather than erroring.
+- `AddToListMenu` (Phase 4) — a small popover on the product detail page:
+  pick an existing list or create one inline, then add the product (1 unit)
+- `EstimateSummary` (Phase 4) — renders an `EstimateOut` response as the
+  Product/Quantity/Unit Price/Subtotal/Availability table the brief
+  specifies, with "Estimated Total" as an explicit label, never implied to
+  be a live price
+- `BasketCompareView` (Phase 4) — renders a `BasketCompareOut`: "Buy
+  Everything From One Source" cards, then "Cheapest Among Available Demo
+  Prices" with the mixed-source total and source count
 
 **Services / hooks** (the layer between pages and the API client)
 - `services/catalog.js` — the only module that builds query strings for
   `/categories`, `/areas`, `/price-sources`, `/products`, `/prices`,
   `/prices/compare`; caches categories/areas/price-sources in memory
   (they rarely change) so switching pages doesn't re-fetch them
+- `services/favorites.js`, `services/shoppingLists.js` (Phase 4) — same
+  pattern: the only modules that build requests to `/favorites` and
+  `/shopping-lists/*`. The frontend never computes a total or picks "the
+  cheapest source" itself — it only renders what the backend already decided.
 - `hooks/useCategories`, `useProduct`, `usePriceComparison`,
   `useSourceNames`, `useDebouncedValue` — fetch-with-loading/error-state
   boilerplate, shared instead of duplicated per page
@@ -389,6 +408,12 @@ actually needs one").
 - `AreaContext` — selected area id persisted in `localStorage` (a UI
   preference, not a credential — unrelated to the access/refresh token
   rules). Defaults to the first area alphabetically until the user picks one.
+  Shopping-list estimate/compare calls always send this id explicitly as
+  `area_id` — the backend never infers or guesses an area.
+- `FavoritesContext` (Phase 4) — fetches the user's favorite product ids
+  **once** per login (not once per `ProductCard` — that would be an API
+  call per card in a grid), exposes `isFavorite`/`toggleFavorite` with
+  optimistic updates that roll back on a failed request.
 
 **Verification**: `frontend/e2e_check_browse.mjs` is a real-browser
 Playwright script covering all 15 items from the brief's manual-verification
@@ -399,6 +424,15 @@ handling, login/logout, reload persistence, protected-route redirect, and
 mobile layout). `frontend/e2e_check.mjs` (Phase 2) was updated alongside it
 where Phase 3 changed what "logged in" looks like (Home is public now, so
 the protected-route check moved to `/profile`).
+
+Phase 4 adds `frontend/e2e_check_lists.mjs` + `e2e_check_lists_part2.mjs`,
+covering all 18 items from its manual-verification list (favorites
+add/view/remove, list create/rename/delete, items add/quantity/delete, area
+selection, estimated total, basket comparison, the unavailable-items case,
+reload persistence, logout, protected-route redirect, mobile layout) —
+split into two shorter independent sessions rather than one long script,
+since a single long Playwright run against the remote dev database proved
+less reliable than two short ones (see that file's header comment).
 
 ---
 
@@ -614,7 +648,7 @@ labeled as demo data wherever it's displayed.
 | 1 | ✅ DB schema, migrations, seed dataset, repository/service layer, read-only API (health/categories/products/areas/price-sources/prices/compare), pytest, deployed + connected to Neon | Deployed `/health`, `/products`, `/prices/compare` return real seeded data |
 | 2 | ✅ Backend auth (register/login/refresh/logout/me, rotation + reuse detection, role field) + frontend auth foundation (login/register/profile pages, in-memory token, protected routes) + tests | pytest (real Postgres) + a real-browser Playwright check; verified in production |
 | **3** | **Core discovery UI: Navbar/AreaContext/layout, search + category browsing, product details, price comparison, price history (Recharts), demo-data labeling throughout, auth wired into the new UI, frontend deployed to Render Static Site** | pytest unchanged (47/47); two real-browser Playwright scripts covering all 15 manual-verification items; verified in production end-to-end |
-| 4 | Favorites + shopping lists + estimate endpoints (backend + UI) | pytest + manual verification against seeded data |
+| 4 | ✅ Favorites, shopping lists, basket estimate + cross-source comparison (backend + UI) | 96/96 pytest (real Postgres); two real-browser Playwright scripts covering all 18 manual-verification items; verified in production |
 | 5 | Admin dashboard (products/price-sources/areas/prices/categories + submission queue) | Admin CRUD reflected live |
 | 6 | AI chatbot: tool layer, Claude integration, `/chat` endpoint, ChatWidget | A price question's answer matches a real tool-call result |
 | 7 | Polish pass: deeper accessibility/perf audit beyond what Phase 3 already covers | Walk every page at mobile + desktop widths |
@@ -667,6 +701,33 @@ moving on.
 - `/compare` reuses the exact same `usePriceComparison` hook and `PriceTable`
   component as `/products/:id` — it's a lighter, shareable URL into the same
   view, not a parallel comparison engine.
+- Favorites idempotent, shopping-list-item duplicates a 409 — see
+  `docs/DATABASE.md` §7.2 for why these two "add it twice" cases are
+  deliberately handled differently.
+- `latest_prices_for_products_in_area` (one batched query for a whole
+  basket) replaced the Phase 1 single-product version, which is now a
+  one-item call into it — the no-future-timestamp and deterministic
+  tie-break guarantees (`docs/DATABASE.md` §7.3) now apply everywhere, not
+  just to baskets.
+- **Real bug found and fixed during Phase 4 Playwright testing**:
+  `FavoriteButton`/`AddToListMenu` treated `AuthContext`'s `status !==
+  "authenticated"` as "not logged in" and redirected to `/login`. But
+  `status` is briefly `"loading"` on *every* hard page reload (while
+  `AuthContext` silently re-checks the httpOnly refresh cookie) even for an
+  already-logged-in user — and that window is just long enough for a click
+  to land in it. Fix: both components now explicitly no-op on `"loading"`
+  rather than treating it as unauthenticated (and the favorite button
+  disables itself during that window too). `ProtectedRoute` already got
+  this right in Phase 2 (it shows a "Checking session..." spinner instead
+  of redirecting); this phase's new components hadn't followed that pattern.
+- A second, genuine bug in `FavoritesContext`: its one-time initial
+  `listFavorites()` fetch could resolve *after* a user's toggle and
+  overwrite the optimistic (or by-then-confirmed) state with a stale
+  snapshot. Fixed with a ref that disables applying the fetch's result once
+  any toggle has happened.
+- `handleDeleteList` had no error handling at all (unlike the rest of the
+  app's pattern) — added a catch that surfaces the error via the existing
+  `listError` state instead of failing silently.
 
 **Resolved — needs a live Postgres instance before migrations/seed/tests
 can run (Phase 1):**

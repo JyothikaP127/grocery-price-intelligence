@@ -1,4 +1,4 @@
-# Database Reference — Phases 1–2
+# Database Reference — Phases 1–4
 
 This document covers the schema, the seed-data policy, and how to actually
 run everything locally and in production. For the *why* behind the schema
@@ -53,8 +53,8 @@ is on that hot path.
 | `price_sources` | Where a price observation came from — an online retailer, platform, chain, manually curated entry, or (later) an API integration. **Not** assumed to be a physical branch. |
 | `products` | A specific name **+ package size**. "Rice 1kg" and "Rice 5kg" are different rows because their prices aren't directly comparable. `normalized_quantity`/`normalized_unit` (grams/ml) enable price-per-kg or price-per-litre math. |
 | `prices` | **Append-only** price observations. The single source of truth for both "current price" and "price history" — see §3. |
-| `favorites` | User ↔ product bookmarks. Schema only; no endpoint until a later phase. |
-| `shopping_lists` / `shopping_list_items` | A user's named list and its line items. Schema only; no endpoint until a later phase. |
+| `favorites` | User ↔ product bookmarks (Phase 4, live). `UNIQUE(user_id, product_id)` — adding an already-favorited product is a no-op, not a duplicate row. |
+| `shopping_lists` / `shopping_list_items` | A user's named list and its line items (Phase 4, live). `shopping_list_items` has `UNIQUE(shopping_list_id, product_id)` — the same product can't appear twice in one list; `updated_at` added in Phase 4 on both tables. |
 | `price_submissions` | Staging table for future user-submitted prices, pending admin review. Schema only; no endpoint until a later phase. |
 
 ---
@@ -215,3 +215,111 @@ run repeatedly and never touches your dev database.
 5. Verify: hit the deployed `/health`, `/products`, `/areas`, and
    `/prices/compare?product_id=...&area_id=...` endpoints and confirm real
    seeded data comes back.
+
+---
+
+## 7. Favorites, Shopping Lists & Basket Calculations (Phase 4)
+
+### 7.1 Ownership model
+
+Both `favorites` and `shopping_lists` (and, transitively, `shopping_list_items`
+via its parent list) are **strictly user-scoped**. The pattern used
+throughout `app/services/favorite_service.py` and
+`app/services/shopping_list_service.py`:
+
+- `user_id` is **never** taken from the request body or URL — only from
+  `get_current_user` (the Phase 2 auth dependency), at the router layer.
+- Ownership is enforced **in the query itself** (`WHERE user_id = :user_id`),
+  not fetched-then-checked. A list that exists but belongs to someone else
+  and a list that doesn't exist at all produce the exact same result: no row
+  found → **404**. This deliberately matches the enumeration-avoidance
+  pattern from Phase 2's auth error messages — a cross-user probe can't
+  distinguish "not yours" from "doesn't exist."
+
+### 7.2 "Add the same thing twice" — two different answers, on purpose
+
+- **Favorites**: idempotent. `POST /favorites/{product_id}` on an
+  already-favorited product returns the existing row (201), not an error —
+  there's no ambiguity to resolve (a favorite has no quantity).
+- **Shopping list items**: `UNIQUE(shopping_list_id, product_id)` means a
+  second `POST .../items` for a product already on the list returns
+  **409 Conflict** ("already in the list — update its quantity instead").
+  Silently merging quantities was considered and rejected — an explicit
+  error is less surprising than an add silently turning into an edit.
+
+### 7.3 Latest-applicable-price selection (estimate & compare)
+
+`app/repositories/price_repo.py:latest_prices_for_products_in_area` is the
+one function behind `/prices/compare`, `/shopping-lists/{id}/estimate`, and
+`/shopping-lists/{id}/compare` — a basket of N items costs one batched query,
+not N. For every `(product_id, source_id)` pair it picks exactly one row:
+
+```sql
+-- conceptually:
+SELECT * FROM prices
+WHERE area_id = :area_id
+  AND product_id IN (:basket_product_ids)
+  AND recorded_at <= now()          -- never use a future-dated record
+QUALIFY ROW_NUMBER() OVER (
+  PARTITION BY product_id, source_id
+  ORDER BY recorded_at DESC, id DESC   -- deterministic tie-break
+) = 1
+```
+
+(Implemented with a window-function subquery, not the `QUALIFY` syntax
+above — Postgres doesn't have `QUALIFY`; this is the conceptual shape.)
+
+Three rules this enforces, each one directly from the brief:
+1. **No future timestamps** — `recorded_at <= now()` in the `WHERE`, not an
+   afterthought filter applied later.
+2. **Deterministic tie-breaking** — if two rows for the same
+   `(product, source)` somehow share the exact same `recorded_at` (possible
+   once admin/user-submitted prices exist), `ROW_NUMBER()` with a secondary
+   `id DESC` sort picks exactly one, every time. A plain `MAX(recorded_at)` +
+   join could return more than one row on a genuine tie; the window-function
+   version can't.
+3. **Availability is checked after, not baked into "latest"** — the query
+   returns the latest row regardless of `is_available`, and the service
+   layer (`basket_service.py`) decides whether to use it. This matters: if
+   the *latest* observation for a source says "unavailable," that's the
+   correct current answer — we do **not** fall back to an older row that
+   happened to say "available," which would silently resurrect a stale price.
+
+This same function replaced the single-product version `/prices/compare`
+used since Phase 1 (`latest_prices_for_product_in_area` is now a one-item
+call into the batched version) — the no-future-timestamp and
+deterministic-tie-break guarantees now apply there too, not just to baskets.
+
+### 7.4 Estimate vs. Compare — what each one actually computes
+
+- **`GET /shopping-lists/{id}/estimate?area_id=&source_id=`** — one number,
+  "Estimated Total." Without `source_id`, each item independently uses its
+  *cheapest* available source (so the total mixes sources, implicitly).
+  With `source_id`, every item must come from that exact source — an item
+  that source doesn't carry is `is_available: false`, not silently dropped.
+- **`GET /shopping-lists/{id}/compare?area_id=`** — the full breakdown:
+  `by_source[]` (one entry per *active* price source — including ones that
+  cover zero of the basket's items — with a total that sums only the
+  *covered* items, matching the brief's worked example) and
+  `cheapest_per_item` (the same per-item-cheapest logic as estimate's
+  no-`source_id` mode, but with the chosen source named per line and a
+  `distinct_sources_used` count).
+
+Neither endpoint is described to the frontend (or should be described to a
+user) as "the real-world cheapest price" — see §4's seed-data policy. The
+UI language is "Estimated Total" and "Cheapest Among Available Demo Prices."
+
+### 7.5 Tests
+
+`tests/test_favorites.py`, `tests/test_shopping_lists.py`,
+`tests/test_basket.py` — all against real Postgres, per the project's
+standing rule. Notably:
+- Cross-user isolation (read/rename/delete a list, modify/delete an item)
+  is tested by creating two real independent users via a `make_user`
+  fixture (register + login, returns a Bearer header) and asserting 404,
+  not 403 — matching §7.1's enumeration-avoidance design.
+- The "unavailable item" and "multiple available sources" test cases don't
+  hardcode product/area ids — they query the seeded data directly (e.g. "find
+  a product+area combo with zero `prices` rows") so the tests stay correct
+  if the seed script's parameters ever change, instead of silently testing
+  against stale assumptions.

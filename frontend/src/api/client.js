@@ -112,6 +112,7 @@ export const apiClient = {
   get: (path) => request(path),
   post: (path, body) => request(path, { method: "POST", body }),
   patch: (path, body) => request(path, { method: "PATCH", body }),
+  delete: (path) => request(path, { method: "DELETE" }),
 
   // Auth-specific helpers kept here so every call site shares one
   // implementation of "how login/refresh/logout affect the in-memory token".

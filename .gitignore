@@ -23,3 +23,6 @@ Thumbs.db
 
 # Logs and temporary files
 *.log
+
+# Claude Code local harness state (not project source)
+.claude/

@@ -8,6 +8,8 @@ import { Spinner } from "../components/Spinner";
 import { TableRowSkeleton } from "../components/Skeleton";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { EmptyState } from "../components/EmptyState";
+import { FavoriteButton } from "../components/FavoriteButton";
+import { AddToListMenu } from "../components/AddToListMenu";
 import { formatQuantity } from "../utils/format";
 import { toUserMessage } from "../utils/errorMessage";
 
@@ -67,6 +69,10 @@ export function ProductDetailsPage() {
               price-per-kg/litre comparisons)
             </p>
           )}
+        </div>
+        <div className="flex items-center gap-2">
+          <FavoriteButton productId={product.id} className="border border-gray-200" />
+          <AddToListMenu productId={product.id} />
         </div>
       </div>
 

@@ -25,23 +25,42 @@ def list_prices(
 
 
 def latest_prices_for_product_in_area(db: Session, *, product_id: int, area_id: int) -> list[Price]:
-    """One row per source: the most recent price for (product, area, source)."""
-    latest_per_source = (
+    """One row per source: the most recent NOT-future-dated price for
+    (product, area, source)."""
+    return latest_prices_for_products_in_area(db, product_ids=[product_id], area_id=area_id)
+
+
+def latest_prices_for_products_in_area(db: Session, *, product_ids: list[int], area_id: int) -> list[Price]:
+    """Batched version: exactly one row per (product, source) — the most
+    recent price that is not dated in the future, for every product_id
+    requested, in a single query. Used by the single-product compare
+    endpoint (with one id) and the shopping-list estimate/compare endpoints
+    (with many), so a basket of N items costs one query, not N.
+
+    Ties on recorded_at (two rows for the same product+source stamped at
+    the exact same instant — possible once admin/user-submitted prices
+    exist) are broken deterministically by the higher id (the row inserted
+    last), via ROW_NUMBER() rather than a plain MAX()+join, which could
+    return more than one row per group on a genuine tie."""
+    if not product_ids:
+        return []
+
+    base_filter = (Price.area_id == area_id) & (Price.product_id.in_(product_ids)) & (Price.recorded_at <= func.now())
+
+    ranked = (
         select(
-            Price.source_id,
-            func.max(Price.recorded_at).label("max_recorded_at"),
+            Price.id,
+            func.row_number()
+            .over(partition_by=(Price.product_id, Price.source_id), order_by=(Price.recorded_at.desc(), Price.id.desc()))
+            .label("rn"),
         )
-        .where(Price.product_id == product_id, Price.area_id == area_id)
-        .group_by(Price.source_id)
+        .where(base_filter)
         .subquery()
     )
 
-    stmt = select(Price).join(
-        latest_per_source,
-        (Price.source_id == latest_per_source.c.source_id)
-        & (Price.recorded_at == latest_per_source.c.max_recorded_at),
-    ).where(Price.product_id == product_id, Price.area_id == area_id)
+    latest_ids = select(ranked.c.id).where(ranked.c.rn == 1)
 
+    stmt = select(Price).where(Price.id.in_(latest_ids))
     return list(db.execute(stmt).scalars().all())
 
 
