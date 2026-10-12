@@ -7,6 +7,7 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { getDashboardSummary } from "../services/agri";
 import { toUserMessage } from "../utils/errorMessage";
 import { formatDate } from "../utils/format";
+import { describeCoverage, describeIngestionState } from "../utils/ingestionState";
 
 function StatCard({ label, value }) {
   return (
@@ -64,22 +65,40 @@ export function AgriDashboardPage() {
 
             <div className="mt-6 rounded-xl border border-gray-200 bg-white p-4">
               <p className="text-sm font-medium text-gray-900">Crawl coverage</p>
-              <p className="mt-1 text-sm text-gray-600">
-                {summary.markets_completed} of {summary.known_markets_total} known Karnataka markets fully
-                crawled.{" "}
-                {summary.full_coverage_achieved ? (
-                  <span className="font-medium text-emerald-700">Full coverage achieved.</span>
-                ) : (
-                  <span className="font-medium text-amber-700">
-                    Coverage is partial — some markets have not yet been fully crawled, due to the upstream
-                    source's rate limit.
-                  </span>
-                )}
-              </p>
-              <p className="mt-1 text-sm text-gray-500">
-                Observations span {formatDate(summary.earliest_observation_date)} to{" "}
-                {formatDate(summary.latest_observation_date)}.
-              </p>
+              {(() => {
+                const stateNotice = describeIngestionState(summary);
+                if (stateNotice) {
+                  return (
+                    <p
+                      className={`mt-1 text-sm ${
+                        stateNotice.tone === "warning" ? "text-amber-700" : "text-gray-600"
+                      }`}
+                    >
+                      <span className="font-medium">{stateNotice.title}</span> {stateNotice.description}
+                    </p>
+                  );
+                }
+                const coverage = describeCoverage(summary);
+                return (
+                  <>
+                    <p className="mt-1 text-sm text-gray-600">
+                      {summary.markets_completed} of {summary.known_markets_total} known Karnataka markets fully
+                      crawled.{" "}
+                      <span
+                        className={`font-medium ${
+                          coverage.tone === "success" ? "text-emerald-700" : "text-amber-700"
+                        }`}
+                      >
+                        {coverage.text}
+                      </span>
+                    </p>
+                    <p className="mt-1 text-sm text-gray-500">
+                      Observations span {formatDate(summary.earliest_observation_date)} to{" "}
+                      {formatDate(summary.latest_observation_date)}.
+                    </p>
+                  </>
+                );
+              })()}
             </div>
 
             <div className="mt-6 grid gap-4 sm:grid-cols-3">

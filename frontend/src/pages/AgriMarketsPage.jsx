@@ -8,8 +8,9 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { EmptyState } from "../components/EmptyState";
 import { useAgriDistricts } from "../hooks/useAgriDistricts";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
-import { listMarkets } from "../services/agri";
+import { getDashboardSummary, listMarkets } from "../services/agri";
 import { toUserMessage } from "../utils/errorMessage";
+import { describeIngestionState } from "../utils/ingestionState";
 
 // The full Karnataka market list is small (dozens, not thousands) — the
 // district filter is a real server-side query, but free-text search within
@@ -25,6 +26,17 @@ export function AgriMarketsPage() {
   const [markets, setMarkets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [ingestionNotice, setIngestionNotice] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getDashboardSummary()
+      .then((data) => !cancelled && setIngestionNotice(describeIngestionState(data)))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,7 +98,10 @@ export function AgriMarketsPage() {
       <div className="mt-6">
         {loading && <Spinner label="Loading markets..." />}
         {!loading && error && <ErrorMessage message={toUserMessage(error, "Unable to load markets.")} />}
-        {!loading && !error && filtered.length === 0 && (
+        {!loading && !error && filtered.length === 0 && ingestionNotice && (
+          <EmptyState title={ingestionNotice.title} description={ingestionNotice.description} />
+        )}
+        {!loading && !error && filtered.length === 0 && !ingestionNotice && (
           <EmptyState title="No markets matched." description="Try a different district or search term." />
         )}
         {!loading && !error && filtered.length > 0 && (

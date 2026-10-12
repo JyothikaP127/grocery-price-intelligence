@@ -1,6 +1,9 @@
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel
+
+IngestionState = Literal["not_initialized", "running", "succeeded", "partial", "failed"]
 
 
 class DashboardSummaryOut(BaseModel):
@@ -14,6 +17,11 @@ class DashboardSummaryOut(BaseModel):
     full_coverage_achieved: bool
     known_markets_total: int
     markets_completed: int
+    ingestion_state: IngestionState
+    last_ingestion_started_at: datetime | None
+    last_ingestion_completed_at: datetime | None
+    last_ingestion_error: str | None
+    rate_limited_during_last_run: bool
 
 
 class FreshnessOut(BaseModel):

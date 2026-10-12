@@ -256,3 +256,13 @@ def latest_observation_date(db: Session) -> date | None:
 def last_ingestion_completed_at(db: Session):
     stmt = select(func.max(AgriIngestionRun.completed_at)).where(AgriIngestionRun.completed_at.is_not(None))
     return db.execute(stmt).scalar_one_or_none()
+
+
+def latest_ingestion_run(db: Session) -> AgriIngestionRun | None:
+    """The most recent ingestion run ever recorded, regardless of status —
+    None means ingestion has never been triggered at all (as distinct from
+    a run that was triggered and failed). Used to report an honest
+    ingestion state on the dashboard rather than inferring it from
+    checkpoint/market counts, which are silent-zero under both conditions."""
+    stmt = select(AgriIngestionRun).order_by(AgriIngestionRun.id.desc()).limit(1)
+    return db.execute(stmt).scalars().first()

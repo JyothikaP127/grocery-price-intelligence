@@ -8,7 +8,7 @@ across the whole test session — other test files also insert agri rows),
 so assertions use unique fixture names and `>=`/membership checks rather
 than exact totals where other tests' data could also contribute.
 """
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 from app.models.agri_ingestion_run import IngestionStatus
@@ -312,6 +312,88 @@ def test_dashboard_summary_reflects_real_counts(client, db):
     assert body["anomalous_observations"] >= 1
     assert isinstance(body["full_coverage_achieved"], bool)
     assert body["known_markets_total"] >= body["markets_completed"]
+    assert body["ingestion_state"] in ("not_initialized", "running", "succeeded", "partial", "failed")
+    assert isinstance(body["rate_limited_during_last_run"], bool)
+
+
+# ---------------------------------------------------------------------------
+# Ingestion-state messaging (never-ingested / running / partial / failed —
+# the Phase 8 production follow-up: the dashboard previously always
+# attributed "0 of 0 markets" to the upstream rate limit, which was false
+# when no ingestion had ever run at all. The test DB is shared/cumulative
+# across this whole session (see conftest.py), so "not_initialized" itself
+# (run is None) can only be tested as a pure function — see
+# test_agri_dashboard_service.py-style unit coverage below. These
+# integration tests instead rely on "the row I just inserted has the
+# highest id" to deterministically become the *latest* run regardless of
+# what earlier tests already created.
+# ---------------------------------------------------------------------------
+
+def test_dashboard_reports_running_for_a_fresh_running_run(client, db):
+    agri_repo.create_ingestion_run(db, started_at=datetime.now(timezone.utc))
+    resp = client.get("/agri/dashboard/summary")
+    assert resp.json()["ingestion_state"] == "running"
+
+
+def test_dashboard_reports_failed_for_a_stale_abandoned_running_row(client, db):
+    stale_start = datetime.now(timezone.utc) - timedelta(minutes=45)
+    agri_repo.create_ingestion_run(db, started_at=stale_start)
+    resp = client.get("/agri/dashboard/summary")
+    # Still literally `status='running'` in the DB (only the write path
+    # reclassifies it) — the read-only dashboard must still report the
+    # truth: a run "in progress" for 45 minutes is abandoned, not active.
+    assert resp.json()["ingestion_state"] == "failed"
+
+
+def test_dashboard_reports_failed_with_error_summary_for_a_genuinely_failed_run(client, db):
+    run = agri_repo.create_ingestion_run(db, started_at=datetime.now(timezone.utc))
+    agri_repo.finalize_ingestion_run(
+        db, run, completed_at=datetime.now(timezone.utc), status=IngestionStatus.failed,
+        error_summary="upstream returned 500 for every market",
+    )
+    resp = client.get("/agri/dashboard/summary")
+    body = resp.json()
+    assert body["ingestion_state"] == "failed"
+    assert body["last_ingestion_error"] == "upstream returned 500 for every market"
+
+
+def test_dashboard_only_attributes_partial_coverage_to_rate_limit_when_evidenced(client, db):
+    run = agri_repo.create_ingestion_run(db, started_at=datetime.now(timezone.utc))
+    agri_repo.finalize_ingestion_run(
+        db, run, completed_at=datetime.now(timezone.utc), status=IngestionStatus.partial,
+        failed_requests_429=0,
+    )
+    resp = client.get("/agri/dashboard/summary")
+    body = resp.json()
+    assert body["ingestion_state"] == "partial"
+    assert body["rate_limited_during_last_run"] is False  # no 429s recorded — must not claim rate limiting
+
+
+def test_dashboard_reports_rate_limited_flag_when_evidenced(client, db):
+    run = agri_repo.create_ingestion_run(db, started_at=datetime.now(timezone.utc))
+    agri_repo.finalize_ingestion_run(
+        db, run, completed_at=datetime.now(timezone.utc), status=IngestionStatus.partial,
+        failed_requests_429=7,
+    )
+    resp = client.get("/agri/dashboard/summary")
+    assert resp.json()["rate_limited_during_last_run"] is True
+
+
+def test_dashboard_reports_succeeded_for_a_clean_completed_run(client, db):
+    run = agri_repo.create_ingestion_run(db, started_at=datetime.now(timezone.utc))
+    agri_repo.finalize_ingestion_run(
+        db, run, completed_at=datetime.now(timezone.utc), status=IngestionStatus.succeeded,
+    )
+    resp = client.get("/agri/dashboard/summary")
+    assert resp.json()["ingestion_state"] == "succeeded"
+
+
+def test_list_commodities_search_is_case_insensitive(client, db):
+    _seed_agri_data(db)
+    resp = client.get("/agri/commodities?search=api test onion")
+    assert resp.status_code == 200
+    names = [c["name"] for c in resp.json()["commodities"]]
+    assert "API Test Onion" in names
 
 
 def test_dashboard_known_markets_total_reflects_discovered_not_just_attempted(client, db):

@@ -6,8 +6,9 @@ import { Spinner } from "../components/Spinner";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { EmptyState } from "../components/EmptyState";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
-import { listCommodities } from "../services/agri";
+import { getDashboardSummary, listCommodities } from "../services/agri";
 import { toUserMessage } from "../utils/errorMessage";
+import { describeIngestionState } from "../utils/ingestionState";
 
 export function AgriCommoditiesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -17,6 +18,20 @@ export function AgriCommoditiesPage() {
   const [commodities, setCommodities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  // Needed to tell "no data has been loaded into this deployment at all"
+  // apart from "a real catalog exists, your search just matched nothing" —
+  // both look identical as an empty commodities list on their own.
+  const [ingestionNotice, setIngestionNotice] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getDashboardSummary()
+      .then((data) => !cancelled && setIngestionNotice(describeIngestionState(data)))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,7 +73,10 @@ export function AgriCommoditiesPage() {
       <div className="mt-6">
         {loading && <Spinner label="Loading commodities..." />}
         {!loading && error && <ErrorMessage message={toUserMessage(error, "Unable to load commodities.")} />}
-        {!loading && !error && commodities.length === 0 && (
+        {!loading && !error && commodities.length === 0 && ingestionNotice && (
+          <EmptyState title={ingestionNotice.title} description={ingestionNotice.description} />
+        )}
+        {!loading && !error && commodities.length === 0 && !ingestionNotice && (
           <EmptyState title={search ? `No commodities matched "${search}".` : "No commodities found."} />
         )}
         {!loading && !error && commodities.length > 0 && (

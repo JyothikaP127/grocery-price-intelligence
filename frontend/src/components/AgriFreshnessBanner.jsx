@@ -24,6 +24,15 @@ export function AgriFreshnessBanner({ className = "" }) {
 
   if (error || !freshness) return null;
 
+  if (!freshness.latest_observation_date) {
+    return (
+      <div className={`rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 ${className}`}>
+        No agricultural observations have been loaded into this deployment yet — there is no "latest date" to
+        show. This is reported market data retrieved periodically from the upstream source — never real-time.
+      </div>
+    );
+  }
+
   const days = freshness.days_since_latest_observation;
 
   return (
