@@ -163,11 +163,31 @@ this session changed the available access.
 | Backend full pytest suite (`pytest -q`) | **179 passed, 0 failed** (1 unrelated `starlette`/`anyio` deprecation warning), 20m41s against the real dev/test Neon DB, no mocks |
 | Grocery database integrity | Unaffected — no migration, model, or data change in this phase; confirmed no grocery table/row was touched (only frontend route/copy files changed, per the git diff in §7) |
 
-## 6. Production verification
+## 6. Production verification — VERIFIED (2026-10-12, post-deploy)
 
-(Filled in after deployment — see final report for exact values. Health,
-CORS, homepage, agri pages, auth, and grocery-data isolation were
-re-checked against the live site after the Phase 8 deploy.)
+Deployed commit `ca2d5d2` (pushed to `origin/main`, Render's static site
+rebuilt and went live ~80s after push; backend redeployed too — same
+code, no functional change, confirmed via one transient cold-start blip
+on `/health` that resolved on retry).
+
+| Check | Result |
+|---|---|
+| `/health` | `{"status":"ok"}` |
+| Homepage title | `Karnataka Agricultural Market Intelligence` |
+| Homepage content | Agri dashboard hero renders directly at `/`; no grocery branding/text anywhere on the page |
+| Navbar | Markets/Commodities/Compare/Watchlist only; no Categories/Favorites/Lists links, desktop or mobile |
+| Legacy grocery URLs | `/products`, `/products/1`, `/categories/1`, `/compare`, `/favorites`, `/shopping-lists` all redirect to `/` in a real browser |
+| Agri explorers | Markets/commodities pages load without crashing (correct empty state — prod has 0 observations) |
+| Login/token refresh | Register → auto-login → profile shows the registered email → session survives a full page reload → logout redirects to `/login` |
+| Watchlist | Unauthenticated access redirects to `/login`; authenticated access renders the page and shows the correct empty state |
+| Token storage | No tokens in `localStorage` or `sessionStorage` |
+| Grocery backend isolation | `GET /products` and `GET /areas` both still return `200` — the grocery API is fully intact and unaffected by the frontend-only pivot |
+| CORS | Frontend origin's exact value echoed in `Access-Control-Allow-Origin`; an arbitrary origin gets no CORS header |
+| `/agri/dashboard/summary` | Still `total_observations: 0` — confirms no regression, and confirms this phase did not touch ingestion/data |
+
+All 10 checks passed (verified with a one-off Playwright script, deleted
+after the run — not a permanent repo artifact, consistent with the
+Phase 7D/7F verification pattern).
 
 ## 7. Files changed (Phase 8)
 
