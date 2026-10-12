@@ -3,9 +3,28 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import models  # noqa: F401  (imports every ORM model so relationship() string refs resolve)
-from app.api.routers import areas, auth, categories, favorites, health, price_sources, prices, products, shopping_lists
+from app.api.routers import (
+    agri,
+    agri_admin,
+    agri_watchlist,
+    areas,
+    auth,
+    categories,
+    favorites,
+    health,
+    price_sources,
+    prices,
+    products,
+    shopping_lists,
+)
 from app.core.config import get_settings
-from app.services.exceptions import AuthenticationError, ConflictError, NotFoundError, ValidationError
+from app.services.exceptions import (
+    AuthenticationError,
+    AuthorizationError,
+    ConflictError,
+    NotFoundError,
+    ValidationError,
+)
 
 settings = get_settings()
 
@@ -50,6 +69,11 @@ def handle_authentication_error(request: Request, exc: AuthenticationError) -> J
     )
 
 
+@app.exception_handler(AuthorizationError)
+def handle_authorization_error(request: Request, exc: AuthorizationError) -> JSONResponse:
+    return JSONResponse(status_code=403, content={"detail": str(exc)})
+
+
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(categories.router)
@@ -59,3 +83,6 @@ app.include_router(products.router)
 app.include_router(prices.router)
 app.include_router(favorites.router)
 app.include_router(shopping_lists.router)
+app.include_router(agri_admin.router)
+app.include_router(agri.router)
+app.include_router(agri_watchlist.router)

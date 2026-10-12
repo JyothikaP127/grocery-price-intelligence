@@ -34,6 +34,9 @@ export function Navbar() {
           <NavLink to="/products" className={navLinkClass}>
             Categories
           </NavLink>
+          <NavLink to="/agri" className={navLinkClass}>
+            Agri Markets
+          </NavLink>
           {status === "authenticated" && (
             <>
               <NavLink to="/favorites" className={navLinkClass}>
@@ -106,6 +109,9 @@ export function Navbar() {
               </NavLink>
               <NavLink to="/products" className={navLinkClass} onClick={() => setMobileOpen(false)}>
                 Browse products
+              </NavLink>
+              <NavLink to="/agri" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                Agri Markets
               </NavLink>
               {status === "authenticated" && (
                 <>

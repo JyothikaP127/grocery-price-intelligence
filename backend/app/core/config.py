@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     refresh_cookie_name: str = "refresh_token"
     refresh_cookie_path: str = "/auth"
 
+    # Agricultural data ingestion (Phase 6B). Keyless public API — no secret
+    # to manage here, just the base URL.
+    mandi_api_base_url: str = "https://mandi-api.onrender.com"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

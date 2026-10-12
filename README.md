@@ -65,6 +65,38 @@ design) and `docs/DATABASE.md` (schema, migrations, seed data).
 Not yet built (later phases): admin dashboard, AI chatbot, price
 alerts/prediction, live retailer integrations, maps, user-submitted prices.
 
+## Karnataka Agricultural Market Intelligence (Phases 5–7)
+
+A second, independent feature area at `/agri/*`, built on **real** reported
+wholesale (mandi) prices — not synthetic data. See
+`docs/AGRI_API_CONTRACT.md` for the full endpoint reference.
+
+- Dashboard with live observation counts, district/market coverage, and an
+  honest freshness banner (never claims the data is "live" — shows the
+  actual latest reported date and how many days old it is)
+- Market and commodity explorers (district filter, search, real
+  server-side pagination on price listings)
+- Market-vs-commodity and commodity-vs-market price comparisons
+- Historical price charts (market-specific raw observations, or a
+  state-wide daily average when no market is selected — labeled as such)
+- Authenticated watchlist for commodities/markets/pairs (separate from
+  grocery Favorites — different entity shape)
+- Anomalous observations (e.g. modal price outside the reported min/max)
+  are flagged visibly, never hidden or corrected
+- Partial-coverage disclosure: only ~52 of ~80 known Karnataka markets are
+  fully crawled as of Phase 7 (see the dashboard for the current count) —
+  the UI says so rather than implying complete coverage
+- Source attribution on every page: data via the community
+  [Mandi Price API](https://github.com/shrinivas-sn/mandi-api) (CC
+  BY-NC-SA 4.0), ultimately sourced from the Government of India's
+  data.gov.in
+
+Data is ingested by an **admin-only, manually-triggered** endpoint
+(`POST /agri/admin/ingest`) — there is no scheduled/automatic ingestion
+yet, and triggering it repeatedly is rate-limited by the upstream source,
+not just this app (see the Phase 6C–6M reports for the observed behavior
+and the checkpoint/resume mechanism that makes repeated runs safe).
+
 ## Local development
 
 ### Backend
@@ -106,7 +138,14 @@ node e2e_check.mjs             # Phase 2: auth flow
 node e2e_check_browse.mjs      # Phase 3: search/browse/compare/history
 node e2e_check_lists.mjs       # Phase 4 part 1: favorites, list items, estimate, compare
 node e2e_check_lists_part2.mjs # Phase 4 part 2: rename/delete/persistence/logout/mobile
+node e2e_check_agri.mjs        # Phase 7: agri dashboard/explorers/compare/history/watchlist
 ```
+
+`e2e_check_agri.mjs` requires the dev database to already have real agri
+data in it, including a market literally named "APMC Hubballi" and a
+commodity matching "Onion" (both present after any real ingestion run —
+see the section above) — it does not generate or mock data itself, and
+will fail outright rather than skip if the database is empty.
 
 (Phase 4 is split into two shorter independent sessions rather than one long
 script — a single long Playwright session against the remote dev database
@@ -131,6 +170,7 @@ node e2e_check_production.mjs
 | `APP_ENV` | `local` or `production` — controls refresh-cookie `Secure`/`SameSite` flags (see `docs/ARCHITECTURE.md` §5.4) |
 | `CORS_ORIGINS` | Comma-separated allow-list of frontend origins. Never `*` — the refresh cookie requires `credentials: include`, which browsers refuse to pair with a wildcard origin. |
 | `ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_DAYS` | Optional, have sensible defaults (15 / 30) |
+| `MANDI_API_BASE_URL` | Optional. Base URL for the agricultural data source — the upstream API is keyless, so this is a plain config value, not a secret. Defaults to the real public instance. |
 
 **Frontend** (`frontend/.env.local` for dev, a Render env var for prod — see `frontend/.env.example`)
 
@@ -155,3 +195,16 @@ node e2e_check_production.mjs
   origin — verified via `curl` that the allowed origin gets its exact value
   echoed back in `Access-Control-Allow-Origin`, and an arbitrary origin gets
   no CORS header at all (not a wildcard).
+- Agricultural data migrations (`0004`–`0007`) run automatically via the
+  same `alembic upgrade head` step as everything else — no separate
+  migration process. Actually populating real price data is a deliberate,
+  separate, **manual** step (an admin user calling
+  `POST /agri/admin/ingest`, one run at a time — see the feature section
+  above); it must never be wired into deploy/boot, both because it's
+  rate-limited by the upstream source and because an automatic call on
+  every restart would be wasteful and could get the deployment's IP
+  rate-limited. Rollback: every agri migration has a tested `downgrade()`;
+  if one is ever rolled back, `agri_price_observations` and
+  `agri_market_crawl_status` hold real, slowly-and-expensively-collected
+  data that is not reconstructible on demand, so don't drop those tables
+  without a deliberate, separate decision.

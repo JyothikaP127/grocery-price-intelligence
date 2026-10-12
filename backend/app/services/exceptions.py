@@ -12,3 +12,7 @@ class ConflictError(Exception):
 
 class AuthenticationError(Exception):
     """Raised for invalid credentials, or an invalid/expired/revoked token."""
+
+
+class AuthorizationError(Exception):
+    """Raised when an authenticated user lacks permission for the action."""
