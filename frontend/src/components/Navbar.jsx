@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { AreaSelector } from "./AreaSelector";
-import { SearchBar } from "./SearchBar";
 
 const navLinkClass = ({ isActive }) =>
   `rounded-md px-3 py-2 text-sm font-medium ${
@@ -24,38 +22,30 @@ export function Navbar() {
     <header className="border-b border-gray-200 bg-white">
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
         <Link to="/" className="shrink-0 text-lg font-bold text-emerald-700">
-          GroceryPrices
+          Agri Market Intelligence
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
           <NavLink to="/" className={navLinkClass} end>
-            Home
+            Dashboard
           </NavLink>
-          <NavLink to="/products" className={navLinkClass}>
-            Categories
+          <NavLink to="/agri/markets" className={navLinkClass}>
+            Markets
           </NavLink>
-          <NavLink to="/agri" className={navLinkClass}>
-            Agri Markets
+          <NavLink to="/agri/commodities" className={navLinkClass}>
+            Commodities
+          </NavLink>
+          <NavLink to="/agri/compare" className={navLinkClass}>
+            Compare
           </NavLink>
           {status === "authenticated" && (
-            <>
-              <NavLink to="/favorites" className={navLinkClass}>
-                Favorites
-              </NavLink>
-              <NavLink to="/shopping-lists" className={navLinkClass}>
-                Lists
-              </NavLink>
-            </>
+            <NavLink to="/agri/watchlist" className={navLinkClass}>
+              Watchlist
+            </NavLink>
           )}
         </nav>
 
-        <div className="hidden flex-1 md:block">
-          <SearchBar />
-        </div>
-
-        <div className="hidden w-44 shrink-0 md:block">
-          <AreaSelector />
-        </div>
+        <div className="hidden flex-1 md:block" />
 
         <div className="hidden shrink-0 items-center gap-2 md:flex">
           {status === "authenticated" ? (
@@ -101,27 +91,23 @@ export function Navbar() {
       {mobileOpen && (
         <div className="border-t border-gray-200 px-4 py-4 md:hidden">
           <div className="space-y-3">
-            <SearchBar />
-            <AreaSelector />
             <nav className="flex flex-col gap-1" aria-label="Primary">
               <NavLink to="/" className={navLinkClass} end onClick={() => setMobileOpen(false)}>
-                Home
+                Dashboard
               </NavLink>
-              <NavLink to="/products" className={navLinkClass} onClick={() => setMobileOpen(false)}>
-                Browse products
+              <NavLink to="/agri/markets" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                Markets
               </NavLink>
-              <NavLink to="/agri" className={navLinkClass} onClick={() => setMobileOpen(false)}>
-                Agri Markets
+              <NavLink to="/agri/commodities" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                Commodities
+              </NavLink>
+              <NavLink to="/agri/compare" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                Compare
               </NavLink>
               {status === "authenticated" && (
-                <>
-                  <NavLink to="/favorites" className={navLinkClass} onClick={() => setMobileOpen(false)}>
-                    Favorites
-                  </NavLink>
-                  <NavLink to="/shopping-lists" className={navLinkClass} onClick={() => setMobileOpen(false)}>
-                    Shopping Lists
-                  </NavLink>
-                </>
+                <NavLink to="/agri/watchlist" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                  Watchlist
+                </NavLink>
               )}
             </nav>
             {status === "authenticated" ? (

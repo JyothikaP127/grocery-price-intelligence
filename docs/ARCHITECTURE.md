@@ -1,5 +1,13 @@
 # Grocery Price Intelligence Platform — System Specification
 
+**Phase 8 update:** the public website is now agriculture-only (see
+`README.md` and `docs/PHASE_8_HANDOVER.md`) — the grocery product
+described below is no longer reachable from the public UI, though its
+backend, database tables, and data remain intact and this document
+remains the accurate historical record of how that backend was designed
+and built (Phases 0–4). Nothing below describes the agricultural feature;
+see `docs/AGRI_API_CONTRACT.md` for that.
+
 Status: **Phases 0–4 complete and verified in production.** Phase 5 not started.
 Last updated: 2026-10-11
 

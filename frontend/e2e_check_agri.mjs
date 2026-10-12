@@ -1,6 +1,7 @@
-// Phase 7B: verifies the Karnataka Agricultural Market Intelligence UI
-// against the real backend + real dev Neon data (no mocks) in an actual
-// browser, and spot-checks that the grocery app still works alongside it.
+// Phase 7B (updated Phase 8 for the agriculture-only pivot): verifies the
+// Karnataka Agricultural Market Intelligence UI against the real backend +
+// real dev Neon data (no mocks) in an actual browser, and confirms no
+// grocery content/branding leaks into the now-agri-only public site.
 // Not part of the app or a permanent test suite — run manually:
 //   node e2e_check_agri.mjs
 // Requires the backend (port 8000) and `npm run dev` (port 5173) running,
@@ -23,16 +24,16 @@ const browser = await chromium.launch();
 const page = await browser.newPage();
 
 try {
-  console.log("1. Navbar has an Agri Markets link, dashboard loads with real stats");
+  console.log("1. The agri dashboard IS the homepage, loads with real stats, no grocery branding");
   await page.goto(BASE, { timeout: TIMEOUT });
   await page.waitForSelector("h1", { timeout: TIMEOUT });
-  await page.getByRole("link", { name: "Agri Markets" }).first().click();
-  await waitForPath(page, "/agri");
   await page.waitForFunction(() => document.body.textContent.includes("Observations"), null, { timeout: TIMEOUT });
   const bodyText = await page.textContent("body");
   assert(/Districts covered/.test(bodyText), "dashboard shows district coverage stat");
   assert(/known Karnataka markets fully crawled/.test(bodyText), "dashboard shows crawl coverage disclosure");
   assert(!/is_stale|undefined|NaN/.test(bodyText), "no raw/broken field leaked into the page");
+  assert(!/GroceryPrices|grocery/i.test(bodyText), "no grocery branding/text on the homepage");
+  assert(!page.url().includes("/agri"), "homepage is served at / directly, not /agri");
 
   console.log("2. Freshness banner shows a real date, never says 'live'");
   await page.waitForFunction(() => document.body.textContent.includes("Latest available mandi data"), null, { timeout: TIMEOUT });
@@ -84,9 +85,11 @@ try {
   const commodityHref = await page.locator("a[href^='/agri/commodities/']").first().getAttribute("href");
   const commodityId = commodityHref.split("/").pop();
 
-  console.log("6. Commodity detail page: prices table + compare/history links");
+  console.log("6. Commodity detail page: min/max/modal prices + compare/history links");
   await page.goto(`${BASE}${commodityHref}`, { timeout: TIMEOUT });
   await page.waitForFunction(() => document.querySelectorAll("table tbody tr").length > 0, null, { timeout: TIMEOUT });
+  const commodityBodyText = await page.textContent("body");
+  assert(/Min|Max|Modal/i.test(commodityBodyText), "min/max/modal price columns rendered");
   assert(await page.locator('a[href^="/agri/compare?commodity_id="]').count() > 0, "compare-across-markets link present");
   assert(await page.locator('a[href^="/agri/history?commodity_id="]').count() > 0, "price-history link present");
 
@@ -97,7 +100,7 @@ try {
   assert(compareRows > 0, `market comparison table rendered (${compareRows} rows)`);
   assert((await page.textContent("body")).includes("not a recommendation of where to buy"), "wholesale/no-recommendation framing shown");
 
-  console.log("8. History page: chart renders for this commodity");
+  console.log("8. History page: chart renders for this commodity, mode labeled");
   await page.goto(`${BASE}/agri/history?commodity_id=${commodityId}`, { timeout: TIMEOUT });
   await page.waitForSelector(".recharts-surface", { timeout: TIMEOUT });
   assert(await page.locator(".recharts-surface").count() > 0, "recharts SVG chart rendered");
@@ -132,13 +135,14 @@ try {
   await page.waitForFunction(() => document.body.textContent.includes("Your watchlist is empty"), null, { timeout: TIMEOUT });
   assert(true, "removing the item empties the watchlist (real DELETE confirmed)");
 
-  console.log("10. Grocery app still works unaffected");
-  await page.goto(`${BASE}/`, { timeout: TIMEOUT });
-  await page.waitForSelector("h1", { timeout: TIMEOUT });
-  assert((await page.textContent("h1")).includes("Compare grocery prices"), "grocery homepage hero unchanged");
-  await page.goto(`${BASE}/products`, { timeout: TIMEOUT });
-  await page.waitForFunction(() => document.querySelectorAll("a[href^='/products/']").length > 0, null, { timeout: TIMEOUT });
-  assert(true, "grocery product grid still loads");
+  console.log("10. Legacy grocery URLs redirect to the agri homepage, no grocery UI reachable");
+  for (const legacyPath of ["/products", "/products/1", "/categories/1", "/compare", "/favorites", "/shopping-lists"]) {
+    await page.goto(`${BASE}${legacyPath}`, { timeout: TIMEOUT });
+    await waitForPath(page, "/");
+  }
+  assert(true, "all legacy grocery URLs redirect to /");
+  const homeBodyText = await page.textContent("body");
+  assert(!/GroceryPrices|Shopping list|Favorites|Add to list/i.test(homeBodyText), "no grocery UI text reachable from the public site");
 
   console.log("11. Pagination offset resets when navigating directly between two markets");
   await page.goto(`${BASE}${marketLink}`, { timeout: TIMEOUT });
@@ -151,17 +155,19 @@ try {
   await page.waitForFunction(() => /Showing 1[–-]/.test(document.body.textContent), null, { timeout: TIMEOUT });
   assert(true, "offset correctly reset to page 1 for the newly-navigated market, not stuck on page 2");
 
-  console.log("12. Mobile navigation includes the Agri Markets link and reaches the dashboard");
+  console.log("12. Mobile navigation reaches markets/commodities/watchlist, no grocery links");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(BASE, { timeout: TIMEOUT });
   await page.waitForSelector("h1", { timeout: TIMEOUT });
   await page.getByRole("button", { name: "Toggle menu" }).click();
   await page.waitForTimeout(300); // mobile panel has no transition to await on, matches e2e_check_lists.mjs's pattern
-  const mobileAgriLink = page.locator('nav[aria-label="Primary"] >> text=Agri Markets').last();
-  assert(await mobileAgriLink.isVisible(), "mobile menu shows the Agri Markets link");
-  await mobileAgriLink.click();
-  await waitForPath(page, "/agri");
-  assert(true, "mobile nav link actually navigates to the agri dashboard");
+  const mobileNav = page.locator('nav[aria-label="Primary"]').last();
+  assert(await mobileNav.locator("text=Markets").isVisible(), "mobile menu shows the Markets link");
+  assert(await mobileNav.locator("text=Commodities").isVisible(), "mobile menu shows the Commodities link");
+  assert((await mobileNav.textContent()).match(/Categories|Shopping/) === null, "mobile menu has no grocery links");
+  await mobileNav.locator("text=Markets").click();
+  await waitForPath(page, "/agri/markets");
+  assert(true, "mobile nav link actually navigates to the markets explorer");
 
   console.log("\nALL CHECKS PASSED");
 } finally {

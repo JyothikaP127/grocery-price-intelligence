@@ -9,9 +9,8 @@ export function MainLayout() {
         <Outlet />
       </main>
       <footer className="border-t border-gray-200 bg-white px-4 py-4 text-center text-xs text-gray-400">
-        A course project. Grocery prices shown are curated demo data, not live market data. Agricultural
-        mandi prices are real reported data from a third-party source (see each page for attribution and
-        freshness) — not a live feed, and not retail prices.
+        A course project. Mandi prices shown are real reported wholesale data from a third-party source (see
+        each page for attribution and freshness) — not a live feed, and not retail/consumer prices.
       </footer>
     </div>
   );

@@ -1,11 +1,13 @@
-# Agricultural API Contract (Phase 6M) — Not Yet Implemented
+# Agricultural API Contract (Phase 6M, implemented in Phase 7A)
 
-This document specifies the exact backend endpoints and response shapes
-the Phase 7 frontend will need, derived from the actual implemented
-database models (`backend/app/models/agri_*.py`). **None of the GET
-endpoints below exist yet** — only `POST /agri/admin/ingest` (Phase 6B,
-admin-only) is implemented today. This is a design/contract document for
-Phase 7 to build against, not a record of what's live.
+This document specifies the backend endpoints and response shapes behind
+the Phase 7 frontend, derived from the actual database models
+(`backend/app/models/agri_*.py`). **All endpoints below are implemented**
+as of Phase 7A (verified against `backend/app/api/routers/agri*.py` in
+Phase 7F) — this is now a reference for the live contract, not a proposal.
+The JSON shapes below reflect the original design; see the router/schema
+files for the exact current field set if this doc and the code ever
+diverge.
 
 ---
 
@@ -14,9 +16,15 @@ Phase 7 to build against, not a record of what's live.
 | Endpoint | Status |
 |---|---|
 | `POST /agri/admin/ingest` | **Implemented.** Admin-only (401 unauthenticated, 403 non-admin). Triggers one checkpoint-aware resumed ingestion run, returns an `IngestionRunOut` summary. Guarded against concurrent runs (409 if one is already in progress; a stale `running` row older than 30 min is auto-failed rather than blocking forever). |
-| Everything below | **Not implemented.** Proposed shape only. |
+| `GET /agri/districts`, `/markets`, `/commodities`, `/prices/latest`, `/prices/history`, `/compare/markets`, `/compare/commodities`, `/dashboard/summary`, `/meta/freshness` | **Implemented** (Phase 7A). |
+| `GET /agri/watchlist`, `POST /agri/watchlist`, `DELETE /agri/watchlist/{id}` | **Implemented** (Phase 7B), auth required. |
 
-Real data as of this writing: 52/80 known Karnataka markets fully verified complete, 6 partial, 15,600+ real observations, 28 districts, 58 markets with data, 108 commodities, spanning 2026-07-28 to 2026-09-24. See the Phase 6M report for exact current counts before building against this.
+Dev-database counts as of Phase 6M/7: 52/80 known Karnataka markets fully
+verified complete, 6 partial, 15,600+ real observations, 28 districts, 58
+markets with data, 108 commodities, spanning 2026-07-28 to 2026-09-24.
+**Production** has zero observations as of Phase 7D/7F — see
+`docs/PHASE_7_HANDOVER.md` for why (no production admin account exists to
+trigger ingestion).
 
 ---
 
@@ -147,6 +155,6 @@ All endpoints use the existing exception → status mapping already registered i
 
 ## 5. Deployment/ops notes for whoever builds Phase 7's backend endpoints
 - `MANDI_API_BASE_URL` setting already exists (`backend/app/core/config.py`, defaults to the real upstream, no key needed).
-- Migrations `0004`–`0006` are additive-only and already applied to both dev and (not yet) production — run `alembic upgrade head` before building against this.
-- No scheduled ingestion exists. Until Phase 7+ adds one (Render Cron Job or GitHub Actions, per the Phase 6A design doc), coverage only grows via manual `POST /agri/admin/ingest` calls, each bounded by the upstream's real rate limit (see the Phase 6D–6M reports for the observed behavior).
-- **Rollback:** every migration in this range has a tested `downgrade()`. If Phase 7's new read endpoints need schema changes, add a new additive migration — do not edit 0004–0006 in place, and never drop `agri_price_observations`/`agri_market_crawl_status` without an explicit, separate decision (they hold real, slowly-and-expensively-collected data, not reconstructible on demand given the rate limit).
+- Migrations `0004`–`0007` are additive-only and applied to dev, test, and (as of Phase 7D) production via the backend's automatic `alembic upgrade head` boot step.
+- No scheduled ingestion exists. Coverage only grows via manual `POST /agri/admin/ingest` calls, each bounded by the upstream's real rate limit (see the Phase 6D–6M reports for the observed behavior). **Production has never had this endpoint called** — see `docs/PHASE_7_HANDOVER.md` for the outstanding admin-access blocker.
+- **Rollback:** every migration in this range has a tested `downgrade()`. Any future schema change should be a new additive migration — do not edit 0004–0007 in place, and never drop `agri_price_observations`/`agri_market_crawl_status` without an explicit, separate decision (they hold real, slowly-and-expensively-collected data, not reconstructible on demand given the rate limit).

@@ -1,25 +1,32 @@
-# Grocery Price Intelligence Platform
+# Karnataka Agricultural Market Intelligence
 
-An area-based grocery price comparison platform: pick a product and a
-Bengaluru locality, and see the prices available for it from different price
-sources (online retailers, grocery platforms, curated entries), with the
-lowest price highlighted. Users can also register, log in, and track price
-history over time.
+A platform for exploring **real** reported wholesale (mandi) prices for
+agricultural commodities across Karnataka's APMC markets: browse markets
+and commodities, compare prices across markets, view price history, and
+(with an account) track specific commodities/markets on a watchlist.
 
-All price data shipped with this project is **synthetic/curated seed data**
-for course purposes — not scraped, and not a claim about any real retailer's
-actual prices. This is labeled in the product itself (homepage, every price
-table, the footer).
+All price data on this site is **real**, sourced from the community
+[Mandi Price API](https://github.com/shrinivas-sn/mandi-api) (CC
+BY-NC-SA 4.0), which in turn sources it from the Government of India's
+[data.gov.in](https://data.gov.in) open data portal — not synthetic, not
+scraped by this project directly, and not retail/consumer prices (these
+are wholesale trade prices reported at APMC markets). See
+`docs/AGRI_API_CONTRACT.md` for the full endpoint reference and
+`docs/PHASE_7_HANDOVER.md` / `docs/PHASE_8_HANDOVER.md` for the project's
+phase-by-phase history.
 
 ## Production
 
 - **Website**: https://grocery-price-intelligence.onrender.com
 - **API**: https://grocery-price-intelligence-api.onrender.com (Swagger UI at `/docs`)
 
-Both are deployed on Render (frontend as a Static Site, backend as a Web
-Service) with a Neon-managed PostgreSQL database. Render's free tier can
-cold-start a sleeping service on the first request after inactivity — if the
-site seems slow to load the very first time, give it ~20-30 seconds.
+(Hostnames predate the Phase 8 rename to an agriculture-only product and
+were kept as-is to avoid an unnecessary Render service migration — see
+`docs/PHASE_8_HANDOVER.md`.) Both are deployed on Render (frontend as a
+Static Site, backend as a Web Service) with a Neon-managed PostgreSQL
+database. Render's free tier can cold-start a sleeping service on the
+first request after inactivity — if the site seems slow to load the very
+first time, give it ~20-30 seconds.
 
 ## Architecture overview
 
@@ -33,69 +40,64 @@ FastAPI (Render Web Service, Docker)
 PostgreSQL (Neon, managed)
 ```
 
-Full design detail — product model, database schema, authentication
-architecture, and the roadmap — lives in `docs/ARCHITECTURE.md` (system
-design) and `docs/DATABASE.md` (schema, migrations, seed data).
+Full design detail lives in `docs/ARCHITECTURE.md` (system design),
+`docs/DATABASE.md` (schema, migrations, seed data), and
+`docs/AGRI_API_CONTRACT.md` (the agricultural API contract).
 
-## Available features (Phases 1–4)
+## Features
 
-- Search groceries by name, browse by category, select a Bengaluru area
-- Product detail pages: package size, brand, normalized quantity
-- Price comparison across sources for a product in an area, lowest price
-  clearly flagged (text + highlight, not color alone)
-- Historical price charts per source (Recharts), with a per-source toggle
-- Register / log in / log out / profile, with a short-lived JWT access
-  token kept in memory on the frontend and a rotating httpOnly-cookie
-  refresh token on the backend
-- Guest browsing: search, categories, comparison, and history work without
-  an account; only the profile page requires one
-- **Favorites** — save/remove products from a product card or detail page
-- **Shopping lists** — create/rename/delete lists; add/remove products; set
-  a quantity (number of packages — "Rice 1kg × 5" means 5 packages of the
-  1kg product, not 5kg of loose rice)
-- **Estimated basket total** for a list in a chosen area, using the latest
-  available, non-future-dated price per item — unavailable items are shown,
-  never silently dropped
-- **Cross-source basket comparison** — "Buy Everything From One Source"
-  (per-source totals + coverage) and "Cheapest Among Available Demo Prices"
-  (per-item cheapest source + mixed total) — explicitly not described as a
-  real-world price guarantee, only an estimate from this project's curated data
-- A synthetic/demo-data disclaimer near every price display
-
-Not yet built (later phases): admin dashboard, AI chatbot, price
-alerts/prediction, live retailer integrations, maps, user-submitted prices.
-
-## Karnataka Agricultural Market Intelligence (Phases 5–7)
-
-A second, independent feature area at `/agri/*`, built on **real** reported
-wholesale (mandi) prices — not synthetic data. See
-`docs/AGRI_API_CONTRACT.md` for the full endpoint reference.
-
-- Dashboard with live observation counts, district/market coverage, and an
-  honest freshness banner (never claims the data is "live" — shows the
-  actual latest reported date and how many days old it is)
-- Market and commodity explorers (district filter, search, real
-  server-side pagination on price listings)
-- Market-vs-commodity and commodity-vs-market price comparisons
-- Historical price charts (market-specific raw observations, or a
-  state-wide daily average when no market is selected — labeled as such)
-- Authenticated watchlist for commodities/markets/pairs (separate from
-  grocery Favorites — different entity shape)
-- Anomalous observations (e.g. modal price outside the reported min/max)
-  are flagged visibly, never hidden or corrected
-- Partial-coverage disclosure: only ~52 of ~80 known Karnataka markets are
-  fully crawled as of Phase 7 (see the dashboard for the current count) —
-  the UI says so rather than implying complete coverage
-- Source attribution on every page: data via the community
-  [Mandi Price API](https://github.com/shrinivas-sn/mandi-api) (CC
-  BY-NC-SA 4.0), ultimately sourced from the Government of India's
-  data.gov.in
+- **Dashboard** (the site's homepage): live observation counts,
+  district/market coverage, and an honest freshness banner (never claims
+  the data is "live" — shows the actual latest reported date and how many
+  days old it is)
+- **Market and commodity explorers** — district filter, search, real
+  server-side pagination on price listings
+- **Mandi minimum/maximum/modal prices** — every observation shows
+  `min_price`/`max_price`/`modal_price` alongside market, district,
+  commodity, variety, grade, and the actual reporting date, exactly as
+  reported by the source (never silently corrected)
+- **Market-wise comparisons** — pick a commodity, compare modal prices
+  across every market that reported it, with the reporting date shown
+  per row so differing dates are disclosed, not hidden
+- **Commodity price history** — charts support market-specific raw
+  observations or a state-wide daily average when no market is selected,
+  clearly labeled either way; only real stored observations are plotted,
+  never interpolated or invented points
+- **Reporting dates and freshness** — every price view shows its
+  `arrival_date`, the dashboard's freshness banner shows
+  `days_since_latest_observation` computed server-side, and attribution
+  (source + licence) appears on every page
+- **Anomaly flags** — observations where the modal price falls outside
+  the reported min/max are flagged visibly (e.g. `AnomalyBadge`), never
+  hidden or corrected
+- **Partial-coverage disclosure** — the dashboard shows exactly how many
+  of the known Karnataka markets are fully crawled vs. not yet attempted;
+  the UI never claims full coverage unless the backend confirms it
+- **Authenticated watchlist** — track specific commodities, markets, or
+  commodity-at-market pairs; requires an account (register/login), same
+  JWT-access-token + rotating-httpOnly-refresh-cookie auth as the rest of
+  the site
 
 Data is ingested by an **admin-only, manually-triggered** endpoint
-(`POST /agri/admin/ingest`) — there is no scheduled/automatic ingestion
-yet, and triggering it repeatedly is rate-limited by the upstream source,
-not just this app (see the Phase 6C–6M reports for the observed behavior
-and the checkpoint/resume mechanism that makes repeated runs safe).
+(`POST /agri/admin/ingest`) — there is no scheduled/automatic ingestion,
+and triggering it repeatedly is rate-limited by the upstream source, not
+just this app (see the Phase 6C–6M reports for the observed behavior and
+the checkpoint/resume mechanism that makes repeated runs safe).
+
+### Legacy grocery backend (not on the public site)
+
+Phases 1–4 built an unrelated synthetic-data grocery price comparison
+feature (products, categories, areas, favorites, shopping lists, basket
+comparisons). As of Phase 8 **the public website no longer exposes any
+grocery UI** — the product is agriculture-only. The grocery backend
+code, database tables, and all previously-seeded data remain intact and
+untouched (nothing was deleted), since the agricultural feature shares
+the same auth system, deployment, and several infrastructure pieces. All
+legacy grocery frontend URLs (`/products`, `/categories/:id`, `/compare`,
+`/favorites`, `/shopping-lists`, etc.) redirect to the homepage. The
+grocery-specific frontend pages/components also remain in the repo
+(unrouted, not deleted) and the grocery backend API/tests are unaffected
+and still pass — see `docs/PHASE_8_HANDOVER.md` for the exact rationale.
 
 ## Local development
 
@@ -127,36 +129,37 @@ npm run dev
 Open `http://localhost:5173`. The backend must be running first, and its
 `CORS_ORIGINS` must include `http://localhost:5173` (the default).
 
-To re-verify the full flow in a real browser (no tokens in
-localStorage/sessionStorage, the refresh cookie is httpOnly, protected
-routes redirect correctly, search/category/area/comparison/history all
-work, mobile layout works), with both dev servers running:
+To re-verify the full flow in a real browser, with both dev servers running:
 
 ```
 npx playwright install chromium   # once
-node e2e_check.mjs             # Phase 2: auth flow
-node e2e_check_browse.mjs      # Phase 3: search/browse/compare/history
-node e2e_check_lists.mjs       # Phase 4 part 1: favorites, list items, estimate, compare
-node e2e_check_lists_part2.mjs # Phase 4 part 2: rename/delete/persistence/logout/mobile
-node e2e_check_agri.mjs        # Phase 7: agri dashboard/explorers/compare/history/watchlist
+node e2e_check_agri.mjs        # agri dashboard/explorers/compare/history/watchlist,
+                                # legacy grocery URL redirects, no-grocery-content checks
 ```
 
 `e2e_check_agri.mjs` requires the dev database to already have real agri
 data in it, including a market literally named "APMC Hubballi" and a
 commodity matching "Onion" (both present after any real ingestion run —
-see the section above) — it does not generate or mock data itself, and
-will fail outright rather than skip if the database is empty.
-
-(Phase 4 is split into two shorter independent sessions rather than one long
-script — a single long Playwright session against the remote dev database
-proved less reliable than two short ones; see the comment at the top of
-`e2e_check_lists.mjs`.)
+see the feature section above) — it does not generate or mock data
+itself, and will fail outright rather than skip if the database is empty.
 
 The same checks against the live production deployment:
 
 ```
-node e2e_check_production.mjs
+E2E_BASE_URL=https://grocery-price-intelligence.onrender.com node e2e_check_agri.mjs
 ```
+
+Note: this will fail against production until a real ingestion run has
+populated it (see "Production deployment notes" below) — it asserts on
+specific real entities that only exist once ingestion has run.
+
+`e2e_check.mjs`, `e2e_check_browse.mjs`, `e2e_check_lists.mjs`,
+`e2e_check_lists_part2.mjs`, and `e2e_check_production.mjs` are retained
+in the repo but **test the removed grocery UI** (Phases 2–4) — they are
+no longer part of the regression suite for the public site and will fail
+if run, since that UI is intentionally no longer reachable. They're kept
+only as a historical record of the grocery frontend's own verification;
+the grocery *backend* API itself is still verified by `backend/tests/`.
 
 ## Environment variables
 
@@ -188,9 +191,9 @@ node e2e_check_production.mjs
   build`, publish directory `dist`. Needs a SPA fallback rewrite
   (`/*` → `/index.html`, configured both via `frontend/public/_redirects`
   and Render's dashboard Redirects/Rewrites rule) — without it, any direct
-  link or page refresh on a client-side route like `/products/5` 404s,
-  since Render's static file server only knows about files that actually
-  exist in the build output.
+  link or page refresh on a client-side route 404s, since Render's static
+  file server only knows about files that actually exist in the build
+  output.
 - CORS: the backend's `CORS_ORIGINS` is set to the frontend's exact Render
   origin — verified via `curl` that the allowed origin gets its exact value
   echoed back in `Access-Control-Allow-Origin`, and an arbitrary origin gets
@@ -203,8 +206,28 @@ node e2e_check_production.mjs
   above); it must never be wired into deploy/boot, both because it's
   rate-limited by the upstream source and because an automatic call on
   every restart would be wasteful and could get the deployment's IP
-  rate-limited. Rollback: every agri migration has a tested `downgrade()`;
-  if one is ever rolled back, `agri_price_observations` and
+  rate-limited.
+- **Rollback**: every agri migration has a tested `downgrade()`. If one is
+  ever rolled back, `agri_price_observations` and
   `agri_market_crawl_status` hold real, slowly-and-expensively-collected
   data that is not reconstructible on demand, so don't drop those tables
-  without a deliberate, separate decision.
+  without a deliberate, separate decision. If a Phase 8 frontend deploy
+  causes a critical regression, the rollback is a plain `git revert` of
+  the Phase 8 frontend commit (routing/nav/copy only — no schema change)
+  followed by a redeploy; it does not touch any database.
+- **Current production status (as of Phase 8):** migrations `0004`–`0007`
+  are applied and all agricultural endpoints are live and verified
+  working, but production has **zero** agricultural observations — no
+  ingestion run has ever been triggered there. This is because no
+  production user has the `admin` role: that role can only be set directly
+  in the database (there is no self-service promotion endpoint, and
+  creating one would weaken authentication, which this project explicitly
+  avoids), and this project's `.env`-configured `DATABASE_URL` always
+  points at a separate dev database, never production's — confirmed
+  behaviorally, since dev has 15,600+ real observations while production
+  consistently reports zero. To populate real production data, someone
+  with access to Render's shell for the backend service must promote a
+  registered user to `admin` directly in the database (e.g.
+  `UPDATE users SET role='admin' WHERE email='...'`), then call
+  `POST /agri/admin/ingest` as that user. See `docs/PHASE_8_HANDOVER.md`
+  for the full writeup and exact status.
