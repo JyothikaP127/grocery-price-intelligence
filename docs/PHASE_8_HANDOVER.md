@@ -6,6 +6,29 @@ record for Phase 8 (the agriculture-only pivot) and supersedes
 marked **VERIFIED** was checked live in this phase; everything marked
 **NOT VERIFIED** is explicitly unconfirmed.
 
+**2026-10-13 follow-up (commit `7cbeede`):** production's genuinely empty
+dataset was exposing two honesty bugs, now fixed:
+1. The dashboard's coverage panel always said "X of 0 known Karnataka
+   markets... due to the upstream source's rate limit" even though no
+   ingestion had ever run in production — rate limiting was never the
+   actual cause. Added a real `ingestion_state` field
+   (`not_initialized`/`running`/`succeeded`/`partial`/`failed`), derived
+   from the latest `AgriIngestionRun` row (never guessed), and a
+   `rate_limited_during_last_run` flag that only attributes partial
+   coverage to rate limiting when a run actually recorded upstream 429s.
+2. Searching "onion" (or anything) on the commodities page returned "no
+   commodities matched" — not a search bug (case-insensitive `ilike` was
+   already correct, confirmed by a new regression test), but because the
+   commodity catalog only contains commodities with at least one stored
+   observation, and production has none. The empty state now says so
+   honestly instead of implying the search term specifically had no match.
+
+Both fixes, 7 new backend tests (8 pure unit tests for the state-derivation
+logic + 6 new API-level integration tests + 1 case-insensitivity test),
+and production browser verification are detailed inline below where
+relevant. **The admin-access ingestion blocker (§3/§4) is unchanged** —
+nothing in this follow-up touched authentication or ingestion triggering.
+
 ---
 
 ## 1. What changed in Phase 8
