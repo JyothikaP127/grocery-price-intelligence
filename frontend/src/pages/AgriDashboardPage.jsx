@@ -32,6 +32,34 @@ function FieldsIllustration() {
   );
 }
 
+// A flat-vector "basket of harvest" scene — original, lightweight inline
+// SVG (no external asset, no network request). Deliberately a wholesale
+// market basket, not a plated meal: this is a mandi data platform, not a
+// recipe site. Hidden below `lg` to keep the mobile hero focused on text.
+function HarvestIllustration() {
+  return (
+    <svg viewBox="0 0 300 220" className="h-full w-full" aria-hidden="true">
+      <circle cx="150" cy="108" r="92" fill="#fdfbf6" opacity="0.14" />
+      <circle cx="150" cy="108" r="72" fill="#fdfbf6" opacity="0.92" />
+
+      <path d="M70 72 Q60 50 82 44 Q80 68 70 72Z" fill="#4f8f42" />
+      <path d="M225 80 Q238 58 258 65 Q245 86 225 80Z" fill="#4f8f42" />
+
+      <circle cx="140" cy="88" r="17" fill="#99c78d" />
+      <circle cx="113" cy="118" r="25" fill="#c3704a" />
+      <circle cx="113" cy="109" r="4" fill="#3d7232" />
+      <circle cx="167" cy="112" r="22" fill="#e0a52c" />
+      <ellipse cx="197" cy="124" rx="15" ry="21" fill="#4f8f42" />
+
+      <path d="M68 140 L232 140 L206 198 Q150 210 94 198 Z" fill="#a85735" />
+      <path d="M68 140 L232 140 L226 153 L74 153 Z" fill="#8a452b" />
+      {[83, 108, 133, 158, 183, 208].map((x) => (
+        <line key={x} x1={x} y1="153" x2={x - 8} y2="197" stroke="#6b3620" strokeWidth="2" opacity="0.45" />
+      ))}
+    </svg>
+  );
+}
+
 function StatCard({ label, value, accent = "leaf" }) {
   const accentClass =
     accent === "turmeric" ? "text-turmeric-600" : accent === "terracotta" ? "text-terracotta-500" : "text-leaf-700";
@@ -52,6 +80,30 @@ function StatCardSkeleton() {
   );
 }
 
+const EXPLORE_CARDS = [
+  {
+    n: "1",
+    icon: "🗺️",
+    to: "/agri/markets",
+    title: "Explore markets",
+    body: "Browse Karnataka's APMC markets by district.",
+  },
+  {
+    n: "2",
+    icon: "🔍",
+    to: "/agri/commodities",
+    title: "Explore commodities",
+    body: "Search commodities and see where they're traded.",
+  },
+  {
+    n: "3",
+    icon: "⭐",
+    to: "/agri/watchlist",
+    title: "Your watchlist",
+    body: "Track specific commodities or markets (login required).",
+  },
+];
+
 export function AgriDashboardPage() {
   // Shared/cached across the dashboard, markets, and commodities pages —
   // see AgriDashboardSummaryContext. loading is only true before the very
@@ -61,16 +113,48 @@ export function AgriDashboardPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      <section className="relative overflow-hidden rounded-2xl bg-leaf-800 px-6 py-10 text-white sm:py-12">
+      <section className="relative overflow-hidden rounded-2xl bg-leaf-800 px-6 py-10 text-white sm:py-14">
         <div className="absolute inset-0">
           <FieldsIllustration />
         </div>
-        <div className="relative max-w-2xl">
-          <h1 className="text-2xl font-bold sm:text-3xl">Karnataka Agricultural Market Intelligence</h1>
-          <p className="mt-2 text-leaf-50">
-            Reported wholesale (mandi) prices for agricultural commodities across Karnataka's APMC markets — not
-            retail or consumer prices, and not a live feed.
-          </p>
+        {/* Soft decorative blobs for depth — purely cosmetic, behind content. */}
+        <div
+          className="pointer-events-none absolute -right-14 -top-14 h-56 w-56 rounded-full bg-turmeric-400/15"
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute -bottom-16 left-1/4 h-48 w-48 rounded-full bg-terracotta-400/10"
+          aria-hidden="true"
+        />
+
+        <div className="relative grid items-center gap-8 lg:grid-cols-[1.1fr_0.9fr]">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-turmeric-100 ring-1 ring-inset ring-white/20">
+              🌾 Real, reported Karnataka mandi data
+            </span>
+            <h1 className="mt-4 text-2xl font-bold sm:text-4xl">Karnataka Agricultural Market Intelligence</h1>
+            <p className="mt-3 max-w-xl text-leaf-50">
+              Reported wholesale (mandi) prices for agricultural commodities across Karnataka's APMC markets — not
+              retail or consumer prices, and not a live feed.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                to="/agri/markets"
+                className="rounded-full bg-terracotta-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-terracotta-600"
+              >
+                Explore markets →
+              </Link>
+              <Link
+                to="/agri/commodities"
+                className="rounded-full bg-white/10 px-5 py-2.5 text-sm font-semibold text-white ring-1 ring-inset ring-white/25 transition hover:bg-white/20"
+              >
+                Browse commodities
+              </Link>
+            </div>
+          </div>
+          <div className="hidden h-48 lg:block">
+            <HarvestIllustration />
+          </div>
         </div>
       </section>
 
@@ -140,28 +224,29 @@ export function AgriDashboardPage() {
               })()}
             </div>
 
-            <div className="mt-6 grid gap-4 sm:grid-cols-3">
-              <Link
-                to="/agri/markets"
-                className="rounded-xl border border-cream-200 bg-white p-5 shadow-sm transition hover:border-leaf-300 hover:shadow-md"
-              >
-                <h2 className="font-semibold text-leaf-900">Explore markets</h2>
-                <p className="mt-1 text-sm text-leaf-900/60">Browse Karnataka's APMC markets by district.</p>
-              </Link>
-              <Link
-                to="/agri/commodities"
-                className="rounded-xl border border-cream-200 bg-white p-5 shadow-sm transition hover:border-leaf-300 hover:shadow-md"
-              >
-                <h2 className="font-semibold text-leaf-900">Explore commodities</h2>
-                <p className="mt-1 text-sm text-leaf-900/60">Search commodities and see where they're traded.</p>
-              </Link>
-              <Link
-                to="/agri/watchlist"
-                className="rounded-xl border border-cream-200 bg-white p-5 shadow-sm transition hover:border-leaf-300 hover:shadow-md"
-              >
-                <h2 className="font-semibold text-leaf-900">Your watchlist</h2>
-                <p className="mt-1 text-sm text-leaf-900/60">Track specific commodities or markets (login required).</p>
-              </Link>
+            <div className="mt-8 grid gap-4 sm:grid-cols-3">
+              {EXPLORE_CARDS.map((card) => (
+                <Link
+                  key={card.to}
+                  to={card.to}
+                  className="group relative overflow-hidden rounded-xl border border-cream-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-leaf-300 hover:shadow-md"
+                >
+                  <span
+                    className="pointer-events-none absolute -right-2 -top-5 select-none text-6xl font-black text-cream-100"
+                    aria-hidden="true"
+                  >
+                    {card.n}
+                  </span>
+                  <span
+                    className="relative inline-flex h-10 w-10 items-center justify-center rounded-full bg-leaf-100 text-lg"
+                    aria-hidden="true"
+                  >
+                    {card.icon}
+                  </span>
+                  <h2 className="relative mt-3 font-semibold text-leaf-900">{card.title}</h2>
+                  <p className="relative mt-1 text-sm text-leaf-900/60">{card.body}</p>
+                </Link>
+              ))}
             </div>
           </>
         )}

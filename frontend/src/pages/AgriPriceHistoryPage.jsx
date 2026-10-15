@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { AgriFreshnessBanner } from "../components/AgriFreshnessBanner";
 import { AgriAttribution } from "../components/AgriAttribution";
 import { AgriPriceHistoryChart } from "../components/AgriPriceHistoryChart";
+import { CommodityEmoji } from "../components/CommodityEmoji";
 import { TrendIndicator } from "../components/TrendIndicator";
 import { Spinner } from "../components/Spinner";
 import { ErrorMessage } from "../components/ErrorMessage";
@@ -62,6 +63,7 @@ export function AgriPriceHistoryPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
       <h1 className="text-xl font-semibold text-leaf-900">
+        {history?.commodity && <CommodityEmoji name={history.commodity.name} className="text-2xl" />}
         {history?.commodity?.name ?? "Commodity"} — price history
         {history?.market && ` at ${history.market.name}`}
       </h1>

@@ -9,6 +9,7 @@ import { Spinner } from "../components/Spinner";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { EmptyState } from "../components/EmptyState";
 import { fetchAllLatestPrices, getLatestPrices, listCommodities, listMarkets } from "../services/agri";
+import { getCommodityEmoji } from "../utils/commodityVisual";
 import { downloadCsv, observationsToCsv, slugify } from "../utils/csv";
 import { toUserMessage } from "../utils/errorMessage";
 
@@ -146,7 +147,7 @@ export function AgriMarketDetailPage() {
             <option value="">Filter by commodity: all</option>
             {commodities.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {getCommodityEmoji(c.name)} {c.name}
               </option>
             ))}
           </select>

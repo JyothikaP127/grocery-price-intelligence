@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { AnomalyBadge } from "./AnomalyBadge";
+import { CommodityEmoji } from "./CommodityEmoji";
 import { formatDate, formatPrice } from "../utils/format";
 
 // Shared table for a page of /agri/prices/latest observations. Shows
@@ -28,6 +29,7 @@ export function AgriPriceTable({ observations, showMarket = true, showCommodity 
               {showCommodity && (
                 <td className="py-2 pr-3 font-medium text-leaf-900">
                   <Link to={`/agri/commodities/${obs.commodity.id}`} className="hover:text-leaf-700 hover:underline">
+                    <CommodityEmoji name={obs.commodity.name} />
                     {obs.commodity.name}
                   </Link>
                 </td>

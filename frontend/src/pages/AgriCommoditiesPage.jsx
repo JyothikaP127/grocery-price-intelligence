@@ -4,6 +4,7 @@ import { AgriFreshnessBanner } from "../components/AgriFreshnessBanner";
 import { AgriAttribution } from "../components/AgriAttribution";
 import { Spinner } from "../components/Spinner";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { CommodityEmoji } from "../components/CommodityEmoji";
 import { EmptyState } from "../components/EmptyState";
 import { useAgriDashboardSummary } from "../context/AgriDashboardSummaryContext";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
@@ -103,9 +104,12 @@ export function AgriCommoditiesPage() {
               <li key={c.id}>
                 <Link
                   to={`/agri/commodities/${c.id}`}
-                  className="block rounded-xl border border-cream-200 bg-white p-4 hover:border-leaf-300"
+                  className="block rounded-xl border border-cream-200 bg-white p-4 transition hover:-translate-y-0.5 hover:border-leaf-300 hover:shadow-sm"
                 >
-                  <p className="font-medium text-leaf-900">{c.name}</p>
+                  <p className="font-medium text-leaf-900">
+                    <CommodityEmoji name={c.name} />
+                    {c.name}
+                  </p>
                   <p className="mt-1 text-xs text-leaf-900/50">{c.market_count} market{c.market_count === 1 ? "" : "s"}</p>
                 </Link>
               </li>

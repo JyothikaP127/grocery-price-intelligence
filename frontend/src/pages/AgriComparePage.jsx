@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { AgriFreshnessBanner } from "../components/AgriFreshnessBanner";
 import { AgriAttribution } from "../components/AgriAttribution";
 import { AnomalyBadge } from "../components/AnomalyBadge";
+import { CommodityEmoji } from "../components/CommodityEmoji";
 import { Spinner } from "../components/Spinner";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { EmptyState } from "../components/EmptyState";
@@ -63,6 +64,7 @@ export function AgriComparePage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
       <h1 className="text-xl font-semibold text-leaf-900">
+        {isMarketCompare && <CommodityEmoji name={result?.commodity?.name} className="text-2xl" />}
         {isMarketCompare ? `${result?.commodity?.name ?? "Commodity"} — across markets` : `${result?.market?.name ?? "Market"} — across commodities`}
       </h1>
       {result?.arrival_date && <p className="mt-1 text-sm text-leaf-900/50">Reported on {formatDate(result.arrival_date)}</p>}
@@ -96,6 +98,7 @@ export function AgriComparePage() {
                     <tr key={`${entity.id}-${row.variety}-${row.grade}-${i}`} className={row.is_anomalous ? "bg-turmeric-50/60" : ""}>
                       <td className="px-4 py-2 font-medium text-leaf-900">
                         <Link to={linkTo} className="hover:text-leaf-700 hover:underline">
+                          {!isMarketCompare && <CommodityEmoji name={entity.name} />}
                           {entity.name}
                         </Link>
                       </td>

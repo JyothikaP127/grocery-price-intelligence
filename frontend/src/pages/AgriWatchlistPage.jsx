@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { AgriAttribution } from "../components/AgriAttribution";
+import { CommodityEmoji } from "../components/CommodityEmoji";
 import { EmptyState } from "../components/EmptyState";
 import { useAgriWatchlist } from "../context/AgriWatchlistContext";
 
@@ -54,6 +55,7 @@ export function AgriWatchlistPage() {
                   <p className="font-medium text-leaf-900">
                     {item.commodity && (
                       <Link to={`/agri/commodities/${item.commodity.id}`} className="hover:text-leaf-700 hover:underline">
+                        <CommodityEmoji name={item.commodity.name} />
                         {item.commodity.name}
                       </Link>
                     )}

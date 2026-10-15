@@ -4,6 +4,7 @@ import { AgriFreshnessBanner } from "../components/AgriFreshnessBanner";
 import { AgriAttribution } from "../components/AgriAttribution";
 import { AgriPriceTable } from "../components/AgriPriceTable";
 import { AgriWatchButton } from "../components/AgriWatchButton";
+import { CommodityEmoji } from "../components/CommodityEmoji";
 import { Spinner } from "../components/Spinner";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { EmptyState } from "../components/EmptyState";
@@ -123,7 +124,10 @@ export function AgriCommodityDetailPage() {
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-leaf-900">{commodity?.name ?? "Commodity"}</h1>
+          <h1 className="text-xl font-semibold text-leaf-900">
+            {commodity && <CommodityEmoji name={commodity.name} className="text-2xl" />}
+            {commodity?.name ?? "Commodity"}
+          </h1>
           {commodity && (
             <p className="text-sm text-leaf-900/50">
               {commodity.market_count} market{commodity.market_count === 1 ? "" : "s"} reporting
