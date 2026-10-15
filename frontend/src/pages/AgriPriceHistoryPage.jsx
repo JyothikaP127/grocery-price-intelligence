@@ -3,10 +3,13 @@ import { Link, useSearchParams } from "react-router-dom";
 import { AgriFreshnessBanner } from "../components/AgriFreshnessBanner";
 import { AgriAttribution } from "../components/AgriAttribution";
 import { AgriPriceHistoryChart } from "../components/AgriPriceHistoryChart";
+import { TrendIndicator } from "../components/TrendIndicator";
 import { Spinner } from "../components/Spinner";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { getPriceHistory } from "../services/agri";
+import { downloadCsv, historyToCsv, slugify } from "../utils/csv";
 import { toUserMessage } from "../utils/errorMessage";
+import { computeTrend } from "../utils/trend";
 
 export function AgriPriceHistoryPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -103,6 +106,27 @@ export function AgriPriceHistoryPage() {
         {!loading && error && <ErrorMessage message={toUserMessage(error, "Unable to load price history.")} />}
         {!loading && !error && history && <AgriPriceHistoryChart series={history.series} mode={history.mode} />}
       </div>
+
+      {!loading && !error && history && history.series.length > 0 && (
+        <div className="mt-4">
+          <TrendIndicator trend={computeTrend(history.series)} />
+        </div>
+      )}
+
+      {!loading && !error && history && history.series.length > 0 && (
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={() => {
+              const name = slugify(history.commodity?.name) + (history.market ? `-${slugify(history.market.name)}` : "-state-average");
+              downloadCsv(`mandi-price-history-${name}-${new Date().toISOString().slice(0, 10)}.csv`, historyToCsv(history.series));
+            }}
+            className="rounded-md border border-cream-300 px-3 py-1.5 text-sm font-medium text-leaf-900/70 hover:bg-cream-100"
+          >
+            ⬇ Export this chart's data as CSV
+          </button>
+        </div>
+      )}
 
       <AgriAttribution className="mt-6" />
     </div>

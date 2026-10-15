@@ -13,6 +13,10 @@ import { listMarkets } from "../services/agri";
 import { toUserMessage } from "../utils/errorMessage";
 import { describeIngestionState } from "../utils/ingestionState";
 
+// Lower rank = more reliable data = sorts first under "Status (most
+// reliable first)". Unrecognized/missing status falls in with "pending".
+const STATUS_RANK = { completed: 0, partial: 1, pending: 2, failed: 3 };
+
 // The full Karnataka market list is small (dozens, not thousands) — the
 // district filter is a real server-side query, but free-text search within
 // the result is just a client-side filter on that already-small list
@@ -20,6 +24,7 @@ import { describeIngestionState } from "../utils/ingestionState";
 export function AgriMarketsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const districtId = searchParams.get("district_id") ? Number(searchParams.get("district_id")) : null;
+  const sort = searchParams.get("sort") ?? "name";
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, 200);
 
@@ -46,14 +51,33 @@ export function AgriMarketsPage() {
 
   const filtered = useMemo(() => {
     const term = debouncedSearch.trim().toLowerCase();
-    if (!term) return markets;
-    return markets.filter((m) => m.name.toLowerCase().includes(term));
-  }, [markets, debouncedSearch]);
+    const base = term ? markets.filter((m) => m.name.toLowerCase().includes(term)) : markets;
+    const sorted = [...base];
+    if (sort === "status") {
+      sorted.sort(
+        (a, b) =>
+          (STATUS_RANK[a.crawl_status] ?? STATUS_RANK.pending) - (STATUS_RANK[b.crawl_status] ?? STATUS_RANK.pending) ||
+          a.name.localeCompare(b.name),
+      );
+    } else if (sort === "district") {
+      sorted.sort((a, b) => (a.district?.name ?? "").localeCompare(b.district?.name ?? "") || a.name.localeCompare(b.name));
+    } else {
+      sorted.sort((a, b) => a.name.localeCompare(b.name));
+    }
+    return sorted;
+  }, [markets, debouncedSearch, sort]);
 
   function handleDistrictChange(value) {
     const next = new URLSearchParams(searchParams);
     if (value) next.set("district_id", value);
     else next.delete("district_id");
+    setSearchParams(next);
+  }
+
+  function handleSortChange(value) {
+    const next = new URLSearchParams(searchParams);
+    if (value && value !== "name") next.set("sort", value);
+    else next.delete("sort");
     setSearchParams(next);
   }
 
@@ -85,6 +109,15 @@ export function AgriMarketsPage() {
               {d.name} ({d.market_count})
             </option>
           ))}
+        </select>
+        <select
+          value={sort}
+          onChange={(e) => handleSortChange(e.target.value)}
+          className="w-full rounded-md border border-cream-300 bg-white px-3 py-2 text-sm text-leaf-900/70 focus:border-leaf-500 focus:outline-none sm:max-w-xs"
+        >
+          <option value="name">Sort: name (A–Z)</option>
+          <option value="status">Sort: status (most reliable first)</option>
+          <option value="district">Sort: district</option>
         </select>
       </div>
 

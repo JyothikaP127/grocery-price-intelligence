@@ -51,7 +51,11 @@ Full design detail lives in `docs/ARCHITECTURE.md` (system design),
   the data is "live" — shows the actual latest reported date and how many
   days old it is)
 - **Market and commodity explorers** — district filter, search, real
-  server-side pagination on price listings
+  server-side pagination on price listings, discovery sorting (by name,
+  crawl status, district, or market-count), and *combined* filters on the
+  detail pages — a market's prices can be narrowed by commodity, and a
+  commodity's prices by district and/or market, all backed by the same
+  `/agri/prices/latest` endpoint's existing (not invented) query params
 - **Mandi minimum/maximum/modal prices** — every observation shows
   `min_price`/`max_price`/`modal_price` alongside market, district,
   commodity, variety, grade, and the actual reporting date, exactly as
@@ -70,6 +74,13 @@ Full design detail lives in `docs/ARCHITECTURE.md` (system design),
 - **Anomaly flags** — observations where the modal price falls outside
   the reported min/max are flagged visibly (e.g. `AnomalyBadge`), never
   hidden or corrected
+- **Price-movement trend indicator** — on the history chart, a plain
+  "latest vs. previous report" percentage/direction with the two real
+  dates compared; shown only when both points exist, never divides by a
+  zero previous price, and never implies prediction or causation
+- **CSV export** — client-side only (no new backend endpoint): export a
+  market's or commodity's filtered price table, or a history chart's
+  series, as a real CSV of exactly the observations already fetched
 - **Partial-coverage disclosure** — the dashboard shows exactly how many
   of the known Karnataka markets are fully crawled vs. not yet attempted;
   the UI never claims full coverage unless the backend confirms it
@@ -133,15 +144,22 @@ To re-verify the full flow in a real browser, with both dev servers running:
 
 ```
 npx playwright install chromium   # once
-node e2e_check_agri.mjs        # agri dashboard/explorers/compare/history/watchlist,
-                                # legacy grocery URL redirects, no-grocery-content checks
+node e2e_check_agri.mjs            # agri dashboard/explorers/compare/history/watchlist,
+                                    # legacy grocery URL redirects, no-grocery-content checks
+node e2e_check_agri_phase3.mjs     # combined filters + pagination reset, trend indicator
+                                    # (happy path + edge cases via route interception),
+                                    # CSV export (real triggered download + RFC 4180
+                                    # escaping), market/commodity discovery sorting
 ```
 
-`e2e_check_agri.mjs` requires the dev database to already have real agri
-data in it, including a market literally named "APMC Hubballi" and a
-commodity matching "Onion" (both present after any real ingestion run —
-see the feature section above) — it does not generate or mock data
-itself, and will fail outright rather than skip if the database is empty.
+Both require the dev database to already have real agri data in it,
+including a market literally named "APMC Hubballi" and a commodity
+matching "Onion" (both present after any real ingestion run — see the
+feature section above) — neither generates or mocks the underlying data
+itself (though `e2e_check_agri_phase3.mjs` does use Playwright route
+interception for a few specific, hard-to-naturally-reproduce trend edge
+cases — see the comment at the top of that file), and both fail outright
+rather than skip if the database is empty.
 
 The same checks against the live production deployment:
 
@@ -149,9 +167,10 @@ The same checks against the live production deployment:
 E2E_BASE_URL=https://grocery-price-intelligence.onrender.com node e2e_check_agri.mjs
 ```
 
-Note: this will fail against production until a real ingestion run has
-populated it (see "Production deployment notes" below) — it asserts on
-specific real entities that only exist once ingestion has run.
+`e2e_check_agri_phase3.mjs` also respects `E2E_BASE_URL` and makes no
+mutating request against the real backend (its route-interception steps
+only ever stub the GET responses on freshly-opened pages), so it's safe
+to point at production too once production has matching real data.
 
 `e2e_check.mjs`, `e2e_check_browse.mjs`, `e2e_check_lists.mjs`,
 `e2e_check_lists_part2.mjs`, and `e2e_check_production.mjs` are retained

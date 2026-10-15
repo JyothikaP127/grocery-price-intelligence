@@ -34,6 +34,26 @@ export function getLatestPrices({ districtId, marketId, commodityId, limit = 50,
   return apiClient.get(`/agri/prices/latest${qs}`);
 }
 
+const EXPORT_PAGE_SIZE = 200; // the API's own hard max per request
+const EXPORT_ROW_CAP = 2000; // sanity cap so a CSV export can't loop indefinitely
+
+// Fetches every observation matching the given filters (not just one page)
+// by paging through /agri/prices/latest at its max page size, for CSV
+// export. Capped at EXPORT_ROW_CAP real rows — never fabricates rows to
+// pad past that cap; `truncated` tells the caller whether more existed.
+export async function fetchAllLatestPrices({ districtId, marketId, commodityId } = {}) {
+  let offset = 0;
+  let total = Infinity;
+  const rows = [];
+  while (offset < total && rows.length < EXPORT_ROW_CAP) {
+    const data = await getLatestPrices({ districtId, marketId, commodityId, limit: EXPORT_PAGE_SIZE, offset });
+    rows.push(...data.observations);
+    total = data.total;
+    offset += EXPORT_PAGE_SIZE;
+  }
+  return { rows: rows.slice(0, EXPORT_ROW_CAP), total, truncated: total > EXPORT_ROW_CAP };
+}
+
 export function getPriceHistory({ commodityId, marketId, fromDate, toDate } = {}) {
   const qs = buildQuery({
     commodity_id: commodityId, market_id: marketId, from_date: fromDate, to_date: toDate,

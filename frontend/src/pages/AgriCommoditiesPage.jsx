@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AgriFreshnessBanner } from "../components/AgriFreshnessBanner";
 import { AgriAttribution } from "../components/AgriAttribution";
@@ -15,6 +15,7 @@ export function AgriCommoditiesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const search = searchParams.get("search") ?? "";
   const debouncedSearch = useDebouncedValue(search, 300);
+  const sort = searchParams.get("sort") ?? "name";
 
   const [commodities, setCommodities] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -39,6 +40,21 @@ export function AgriCommoditiesPage() {
     };
   }, [debouncedSearch]);
 
+  const sorted = useMemo(() => {
+    const copy = [...commodities];
+    if (sort === "most-markets") copy.sort((a, b) => b.market_count - a.market_count || a.name.localeCompare(b.name));
+    else if (sort === "fewest-markets") copy.sort((a, b) => a.market_count - b.market_count || a.name.localeCompare(b.name));
+    else copy.sort((a, b) => a.name.localeCompare(b.name));
+    return copy;
+  }, [commodities, sort]);
+
+  function handleSortChange(value) {
+    const next = new URLSearchParams(searchParams);
+    if (value && value !== "name") next.set("sort", value);
+    else next.delete("sort");
+    setSearchParams(next);
+  }
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
       <h1 className="text-xl font-semibold text-leaf-900">Commodities</h1>
@@ -48,7 +64,7 @@ export function AgriCommoditiesPage() {
         <AgriFreshnessBanner />
       </div>
 
-      <div className="mt-4 max-w-sm">
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row">
         <input
           type="search"
           value={search}
@@ -59,8 +75,17 @@ export function AgriCommoditiesPage() {
             setSearchParams(next);
           }}
           placeholder="Search commodities (e.g. Onion)..."
-          className="w-full rounded-md border border-cream-300 px-3.5 py-2 text-sm text-leaf-900 placeholder:text-leaf-900/40 focus:border-leaf-500 focus:outline-none"
+          className="w-full rounded-md border border-cream-300 px-3.5 py-2 text-sm text-leaf-900 placeholder:text-leaf-900/40 focus:border-leaf-500 focus:outline-none sm:max-w-sm"
         />
+        <select
+          value={sort}
+          onChange={(e) => handleSortChange(e.target.value)}
+          className="w-full rounded-md border border-cream-300 bg-white px-3 py-2 text-sm text-leaf-900/70 focus:border-leaf-500 focus:outline-none sm:max-w-xs"
+        >
+          <option value="name">Sort: name (A–Z)</option>
+          <option value="most-markets">Sort: most markets reporting</option>
+          <option value="fewest-markets">Sort: fewest markets reporting</option>
+        </select>
       </div>
 
       <div className="mt-6">
@@ -74,7 +99,7 @@ export function AgriCommoditiesPage() {
         )}
         {!loading && !error && commodities.length > 0 && (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {commodities.map((c) => (
+            {sorted.map((c) => (
               <li key={c.id}>
                 <Link
                   to={`/agri/commodities/${c.id}`}
