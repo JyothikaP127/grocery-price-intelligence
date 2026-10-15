@@ -47,9 +47,9 @@ export function AgriPriceHistoryPage() {
   if (!commodityId) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <h1 className="text-xl font-semibold text-gray-900">Price history</h1>
-        <p className="mt-2 text-sm text-gray-500">Open this from a commodity page to see its reported history.</p>
-        <Link to="/agri/commodities" className="mt-4 inline-block font-medium text-emerald-700 hover:underline">
+        <h1 className="text-xl font-semibold text-leaf-900">Price history</h1>
+        <p className="mt-2 text-sm text-leaf-900/50">Open this from a commodity page to see its reported history.</p>
+        <Link to="/agri/commodities" className="mt-4 inline-block font-medium text-leaf-700 hover:underline">
           ← Browse commodities
         </Link>
       </div>
@@ -58,47 +58,47 @@ export function AgriPriceHistoryPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
-      <h1 className="text-xl font-semibold text-gray-900">
+      <h1 className="text-xl font-semibold text-leaf-900">
         {history?.commodity?.name ?? "Commodity"} — price history
         {history?.market && ` at ${history.market.name}`}
       </h1>
-      <p className="mt-1 text-sm text-gray-500">Historical reported observations only — no predictions.</p>
+      <p className="mt-1 text-sm text-leaf-900/50">Historical reported observations only — no predictions.</p>
 
       <div className="mt-4">
         <AgriFreshnessBanner />
       </div>
 
-      <div className="mt-4 flex flex-wrap items-end gap-3 rounded-xl border border-gray-200 bg-white p-4">
+      <div className="mt-4 flex flex-wrap items-end gap-3 rounded-xl border border-cream-200 bg-white p-4">
         <label className="text-sm">
-          <span className="block text-xs font-medium text-gray-500">From</span>
+          <span className="block text-xs font-medium text-leaf-900/50">From</span>
           <input
             type="date"
             value={fromDate}
             onChange={(e) => updateParam("from_date", e.target.value)}
-            className="mt-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+            className="mt-1 rounded-md border border-cream-300 px-2 py-1.5 text-sm"
           />
         </label>
         <label className="text-sm">
-          <span className="block text-xs font-medium text-gray-500">To</span>
+          <span className="block text-xs font-medium text-leaf-900/50">To</span>
           <input
             type="date"
             value={toDate}
             onChange={(e) => updateParam("to_date", e.target.value)}
-            className="mt-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+            className="mt-1 rounded-md border border-cream-300 px-2 py-1.5 text-sm"
           />
         </label>
         {marketId && (
           <button
             type="button"
             onClick={() => updateParam("market_id", "")}
-            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            className="rounded-md border border-cream-300 px-3 py-1.5 text-sm font-medium text-leaf-900/70 hover:bg-cream-100"
           >
             Show state average instead
           </button>
         )}
       </div>
 
-      <div className="mt-4 rounded-xl border border-gray-200 bg-white p-4">
+      <div className="mt-4 rounded-xl border border-cream-200 bg-white p-4">
         {loading && <Spinner label="Loading price history..." />}
         {!loading && error && <ErrorMessage message={toUserMessage(error, "Unable to load price history.")} />}
         {!loading && !error && history && <AgriPriceHistoryChart series={history.series} mode={history.mode} />}

@@ -45,12 +45,12 @@ export function AgriComparePage() {
   if (!commodityId && !marketId) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <h1 className="text-xl font-semibold text-gray-900">Compare mandi prices</h1>
-        <p className="mt-2 text-sm text-gray-500">
+        <h1 className="text-xl font-semibold text-leaf-900">Compare mandi prices</h1>
+        <p className="mt-2 text-sm text-leaf-900/50">
           Open this from a commodity page (compare across markets) or a market page (compare across
           commodities).
         </p>
-        <Link to="/agri" className="mt-4 inline-block font-medium text-emerald-700 hover:underline">
+        <Link to="/agri" className="mt-4 inline-block font-medium text-leaf-700 hover:underline">
           ← Back to dashboard
         </Link>
       </div>
@@ -62,10 +62,10 @@ export function AgriComparePage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
-      <h1 className="text-xl font-semibold text-gray-900">
+      <h1 className="text-xl font-semibold text-leaf-900">
         {isMarketCompare ? `${result?.commodity?.name ?? "Commodity"} — across markets` : `${result?.market?.name ?? "Market"} — across commodities`}
       </h1>
-      {result?.arrival_date && <p className="mt-1 text-sm text-gray-500">Reported on {formatDate(result.arrival_date)}</p>}
+      {result?.arrival_date && <p className="mt-1 text-sm text-leaf-900/50">Reported on {formatDate(result.arrival_date)}</p>}
 
       <div className="mt-4">
         <AgriFreshnessBanner />
@@ -78,32 +78,32 @@ export function AgriComparePage() {
           <EmptyState title="No reported observations for this selection yet." />
         )}
         {!loading && !error && rows && rows.length > 0 && (
-          <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
+          <div className="overflow-x-auto rounded-xl border border-cream-200 bg-white">
             <table className="w-full min-w-[480px] border-collapse text-sm">
               <thead>
-                <tr className="border-b border-gray-200 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                <tr className="border-b border-cream-200 text-left text-xs font-semibold uppercase tracking-wide text-leaf-900/50">
                   <th className="px-4 py-2">{isMarketCompare ? "Market" : "Commodity"}</th>
                   <th className="px-4 py-2">Variety / Grade</th>
                   <th className="px-4 py-2 text-right">Modal price</th>
                   <th className="px-4 py-2"></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-cream-100">
                 {rows.map((row, i) => {
                   const entity = isMarketCompare ? row.market : row.commodity;
                   const linkTo = isMarketCompare ? `/agri/markets/${entity.id}` : `/agri/commodities/${entity.id}`;
                   return (
-                    <tr key={`${entity.id}-${row.variety}-${row.grade}-${i}`} className={row.is_anomalous ? "bg-amber-50/40" : ""}>
-                      <td className="px-4 py-2 font-medium text-gray-900">
-                        <Link to={linkTo} className="hover:text-emerald-700 hover:underline">
+                    <tr key={`${entity.id}-${row.variety}-${row.grade}-${i}`} className={row.is_anomalous ? "bg-turmeric-50/60" : ""}>
+                      <td className="px-4 py-2 font-medium text-leaf-900">
+                        <Link to={linkTo} className="hover:text-leaf-700 hover:underline">
                           {entity.name}
                         </Link>
                       </td>
-                      <td className="px-4 py-2 text-gray-600">
+                      <td className="px-4 py-2 text-leaf-900/60">
                         {row.variety || "—"}
                         {row.grade ? ` / ${row.grade}` : ""}
                       </td>
-                      <td className="px-4 py-2 text-right font-semibold text-gray-900">{formatPrice(row.modal_price)}</td>
+                      <td className="px-4 py-2 text-right font-semibold text-leaf-900">{formatPrice(row.modal_price)}</td>
                       <td className="px-4 py-2">{row.is_anomalous && <AnomalyBadge reason="modal_outside_min_max" />}</td>
                     </tr>
                   );
@@ -114,7 +114,7 @@ export function AgriComparePage() {
         )}
       </div>
 
-      <p className="mt-4 text-xs text-gray-400">
+      <p className="mt-4 text-xs text-leaf-900/40">
         Reported wholesale (mandi) modal prices only — not a recommendation of where to buy or sell, and not a
         real-time feed.
       </p>

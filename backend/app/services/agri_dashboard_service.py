@@ -54,8 +54,13 @@ def _derive_ingestion_state(run: AgriIngestionRun | None, *, now: datetime) -> d
 
 
 def get_summary(db: Session) -> dict:
-    counts = agri_query_repo.dashboard_counts(db)
+    # Fetch the latest run once and pass its markets_discovered through,
+    # rather than letting dashboard_counts() query agri_ingestion_runs again
+    # for the same row just to read one column.
     run = agri_query_repo.latest_ingestion_run(db)
+    counts = agri_query_repo.dashboard_counts(
+        db, markets_discovered=run.markets_discovered if run else None
+    )
     counts.update(_derive_ingestion_state(run, now=datetime.now(timezone.utc)))
     return counts
 

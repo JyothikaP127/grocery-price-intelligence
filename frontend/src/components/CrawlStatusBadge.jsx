@@ -2,10 +2,10 @@
 // whether its data is known-complete. "partial" is real data, just not
 // proven exhaustive for that market — must be disclosed, not hidden.
 const LABELS = {
-  completed: { text: "Complete", className: "bg-emerald-100 text-emerald-800" },
-  partial: { text: "Partial — may be incomplete", className: "bg-amber-100 text-amber-800" },
-  pending: { text: "Not yet crawled", className: "bg-gray-100 text-gray-600" },
-  failed: { text: "Crawl failed", className: "bg-red-100 text-red-700" },
+  completed: { text: "Complete", className: "bg-leaf-100 text-leaf-800" },
+  partial: { text: "Partial — may be incomplete", className: "bg-turmeric-100 text-turmeric-700" },
+  pending: { text: "Not yet crawled", className: "bg-cream-200 text-leaf-900/60" },
+  failed: { text: "Crawl failed", className: "bg-terracotta-100 text-terracotta-600" },
 };
 
 export function CrawlStatusBadge({ status }) {

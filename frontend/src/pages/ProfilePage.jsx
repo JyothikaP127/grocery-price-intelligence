@@ -35,22 +35,22 @@ export function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-md px-4 py-16">
-      <h1 className="text-xl font-semibold text-gray-900">Your profile</h1>
+      <h1 className="text-xl font-semibold text-leaf-900">Your profile</h1>
 
       <dl className="mt-6 space-y-2 text-sm">
         <div className="flex justify-between">
-          <dt className="text-gray-500">Email</dt>
-          <dd className="text-gray-900">{user.email}</dd>
+          <dt className="text-leaf-900/50">Email</dt>
+          <dd className="text-leaf-900">{user.email}</dd>
         </div>
         <div className="flex justify-between">
-          <dt className="text-gray-500">Role</dt>
-          <dd className="text-gray-900">{user.role}</dd>
+          <dt className="text-leaf-900/50">Role</dt>
+          <dd className="text-leaf-900">{user.role}</dd>
         </div>
       </dl>
 
       <form onSubmit={handleSave} className="mt-6 space-y-3">
         <div>
-          <label htmlFor="profile-full-name" className="mb-1 block text-sm font-medium text-gray-700">
+          <label htmlFor="profile-full-name" className="mb-1 block text-sm font-medium text-leaf-900/70">
             Display name
           </label>
           <input
@@ -58,7 +58,7 @@ export function ProfilePage() {
             type="text"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+            className="w-full rounded-md border border-cream-300 px-3 py-2 text-sm focus:border-leaf-500 focus:outline-none"
           />
         </div>
         {message && (
@@ -69,7 +69,7 @@ export function ProfilePage() {
         <button
           type="submit"
           disabled={saving}
-          className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          className="rounded-md bg-leaf-600 px-4 py-2 text-sm font-medium text-white hover:bg-leaf-700 disabled:opacity-50"
         >
           {saving ? "Saving..." : "Save"}
         </button>
@@ -77,7 +77,7 @@ export function ProfilePage() {
 
       <button
         onClick={handleLogout}
-        className="mt-8 text-sm font-medium text-gray-500 hover:text-gray-700"
+        className="mt-8 text-sm font-medium text-leaf-900/50 hover:text-leaf-900/70"
       >
         Log out
       </button>

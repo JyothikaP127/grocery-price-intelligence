@@ -1,7 +1,7 @@
 export function Spinner({ label = "Loading..." }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-10 text-sm text-gray-500" role="status">
-      <svg className="h-5 w-5 animate-spin text-emerald-600" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <div className="flex items-center justify-center gap-2 py-10 text-sm text-leaf-900/60" role="status">
+      <svg className="h-5 w-5 animate-spin text-leaf-600" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
         <path
           className="opacity-75"

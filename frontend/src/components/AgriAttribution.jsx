@@ -4,13 +4,13 @@
 // otherwise.
 export function AgriAttribution({ className = "" }) {
   return (
-    <p className={`text-xs text-gray-400 ${className}`}>
+    <p className={`text-xs text-leaf-900/40 ${className}`}>
       Price data retrieved via the community{" "}
       <a
         href="https://github.com/shrinivas-sn/mandi-api"
         target="_blank"
         rel="noreferrer"
-        className="underline hover:text-gray-600"
+        className="underline hover:text-leaf-900/70"
       >
         Mandi Price API
       </a>

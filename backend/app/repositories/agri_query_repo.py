@@ -197,54 +197,60 @@ def compare_commodities_for_market(
     return list(db.execute(stmt).unique().scalars().all())
 
 
-def dashboard_counts(db: Session) -> dict:
-    total_observations = db.execute(select(func.count()).select_from(AgriPriceObservation)).scalar_one()
-    districts_covered = db.execute(
-        select(func.count(func.distinct(AgriPriceObservation.district_id)))
-    ).scalar_one()
-    markets_with_data = db.execute(
-        select(func.count(func.distinct(AgriPriceObservation.market_id)))
-    ).scalar_one()
-    commodities_tracked = db.execute(
-        select(func.count(func.distinct(AgriPriceObservation.commodity_id)))
-    ).scalar_one()
-    anomalous_observations = db.execute(
-        select(func.count()).select_from(AgriPriceObservation).where(AgriPriceObservation.is_anomalous)
-    ).scalar_one()
-    date_range = db.execute(
-        select(func.min(AgriPriceObservation.arrival_date), func.max(AgriPriceObservation.arrival_date))
-    ).one()
+def dashboard_counts(db: Session, *, markets_discovered: int | None = None) -> dict:
+    """`markets_discovered` is the latest ingestion run's own count (or None
+    if no run has ever completed) — callers that already fetched the latest
+    run row (e.g. for ingestion-state reporting) should pass its
+    `markets_discovered` column here rather than making this function query
+    `agri_ingestion_runs` again just for that one value.
+
+    Previously this ran 9 separate round trips (one per metric). All of the
+    agri_price_observations metrics share the same FROM clause and differ
+    only in which aggregate/filter is applied, so Postgres can compute them
+    in a single table scan via conditional aggregation (`FILTER (WHERE ..)`)
+    instead of 6 separate scans; same for the two agri_market_crawl_status
+    counts. That's now 2 round trips here, down from 7 — the remaining
+    `agri_ingestion_runs` lookup moved to the caller (see above), so this
+    function alone no longer touches that table at all.
+    """
+    obs_stmt = select(
+        func.count().label("total_observations"),
+        func.count(func.distinct(AgriPriceObservation.district_id)).label("districts_covered"),
+        func.count(func.distinct(AgriPriceObservation.market_id)).label("markets_with_data"),
+        func.count(func.distinct(AgriPriceObservation.commodity_id)).label("commodities_tracked"),
+        func.count().filter(AgriPriceObservation.is_anomalous).label("anomalous_observations"),
+        func.min(AgriPriceObservation.arrival_date).label("earliest_observation_date"),
+        func.max(AgriPriceObservation.arrival_date).label("latest_observation_date"),
+    ).select_from(AgriPriceObservation)
+    obs = db.execute(obs_stmt).one()
+
     # "Known markets" means the full discovered universe (catalog + sampled
     # bycatch), not just markets that have been attempted — a market only
     # gets a checkpoint row once a crawl actually reaches it, so counting
     # checkpoint rows alone under-counts the ones still untouched (e.g. 58
-    # attempted vs. 80 truly known, per the Phase 6M report). The most
-    # recent ingestion run's own `markets_discovered` count is the best
-    # persisted source for that full universe; fall back to the checkpoint
-    # row count only if no run has ever completed yet.
-    checkpoint_row_count = db.execute(select(func.count()).select_from(AgriMarketCrawlStatus)).scalar_one()
-    latest_discovered = db.execute(
-        select(AgriIngestionRun.markets_discovered).order_by(AgriIngestionRun.id.desc()).limit(1)
-    ).scalar_one_or_none()
-    known_markets_total = max(latest_discovered or 0, checkpoint_row_count)
+    # attempted vs. 80 truly known, per the Phase 6M report). The caller-
+    # supplied `markets_discovered` (the most recent run's own count) is the
+    # best persisted source for that full universe; fall back to the
+    # checkpoint row count only if no run has ever completed yet.
+    crawl_stmt = select(
+        func.count().label("checkpoint_row_count"),
+        func.count().filter(AgriMarketCrawlStatus.status == CrawlStatus.completed).label("markets_completed"),
+    ).select_from(AgriMarketCrawlStatus)
+    crawl = db.execute(crawl_stmt).one()
 
-    markets_completed = db.execute(
-        select(func.count())
-        .select_from(AgriMarketCrawlStatus)
-        .where(AgriMarketCrawlStatus.status == CrawlStatus.completed)
-    ).scalar_one()
-    full_coverage_achieved = known_markets_total > 0 and markets_completed == known_markets_total
+    known_markets_total = max(markets_discovered or 0, crawl.checkpoint_row_count)
+    full_coverage_achieved = known_markets_total > 0 and crawl.markets_completed == known_markets_total
 
     return {
-        "total_observations": total_observations,
-        "districts_covered": districts_covered,
-        "markets_with_data": markets_with_data,
-        "commodities_tracked": commodities_tracked,
-        "anomalous_observations": anomalous_observations,
-        "earliest_observation_date": date_range[0],
-        "latest_observation_date": date_range[1],
+        "total_observations": obs.total_observations,
+        "districts_covered": obs.districts_covered,
+        "markets_with_data": obs.markets_with_data,
+        "commodities_tracked": obs.commodities_tracked,
+        "anomalous_observations": obs.anomalous_observations,
+        "earliest_observation_date": obs.earliest_observation_date,
+        "latest_observation_date": obs.latest_observation_date,
         "known_markets_total": known_markets_total,
-        "markets_completed": markets_completed,
+        "markets_completed": crawl.markets_completed,
         "full_coverage_achieved": full_coverage_achieved,
     }
 

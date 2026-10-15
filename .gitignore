@@ -26,3 +26,6 @@ Thumbs.db
 
 # Claude Code local harness state (not project source)
 .claude/
+
+transcript.md
+transcript.html

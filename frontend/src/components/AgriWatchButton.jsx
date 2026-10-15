@@ -38,8 +38,8 @@ export function AgriWatchButton({ watchType, commodityId = null, marketId = null
       aria-pressed={watched}
       className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50 ${
         watched
-          ? "border-emerald-600 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-          : "border-gray-300 text-gray-700 hover:bg-gray-50"
+          ? "border-turmeric-400 bg-turmeric-50 text-turmeric-700 hover:bg-turmeric-100"
+          : "border-cream-300 text-leaf-900/70 hover:bg-cream-100"
       } ${className}`}
     >
       {watched ? "★ Watching" : "☆ Watch"}

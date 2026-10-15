@@ -1,3 +1,10 @@
+// Generic skeleton primitive — a plain pulsing block sized by whatever
+// className the caller passes (e.g. "h-3 w-20"). Theme-neutral (cream/leaf
+// pages and grocery pages can both use it) rather than hardcoding a color.
+export function Skeleton({ className = "" }) {
+  return <div className={`animate-pulse rounded bg-cream-200 ${className}`} />;
+}
+
 export function CardSkeleton() {
   return (
     <div className="animate-pulse rounded-xl border border-gray-200 bg-white p-4">

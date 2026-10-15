@@ -25,7 +25,7 @@ export function AgriPriceHistoryChart({ series, mode }) {
 
   return (
     <div>
-      <p className="mb-2 text-xs font-medium text-gray-500">
+      <p className="mb-2 text-xs font-medium text-leaf-900/50">
         {mode === "state_average"
           ? "State-wide daily average across all markets — not a single real trade price."
           : "Raw reported observations for this market."}
@@ -33,16 +33,16 @@ export function AgriPriceHistoryChart({ series, mode }) {
       <div className="h-72 w-full" role="img" aria-label="Line chart of modal price over time">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-            <XAxis dataKey="date" tick={{ fontSize: 12 }} stroke="#9ca3af" />
-            <YAxis tick={{ fontSize: 12 }} stroke="#9ca3af" tickFormatter={(v) => formatPrice(v)} width={70} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#f3e6cc" />
+            <XAxis dataKey="date" tick={{ fontSize: 12 }} stroke="#8a8572" />
+            <YAxis tick={{ fontSize: 12 }} stroke="#8a8572" tickFormatter={(v) => formatPrice(v)} width={70} />
             <Tooltip formatter={(value) => formatPrice(value)} />
-            <Line type="monotone" dataKey="min" stroke="#cbd5e1" strokeWidth={1} dot={false} connectNulls name="Min" />
-            <Line type="monotone" dataKey="max" stroke="#cbd5e1" strokeWidth={1} dot={false} connectNulls name="Max" />
+            <Line type="monotone" dataKey="min" stroke="#e9d4a8" strokeWidth={1} dot={false} connectNulls name="Min" />
+            <Line type="monotone" dataKey="max" stroke="#e9d4a8" strokeWidth={1} dot={false} connectNulls name="Max" />
             <Line
               type="monotone"
               dataKey="modal"
-              stroke="#059669"
+              stroke="#3d7232"
               strokeWidth={2}
               dot={{ r: 3 }}
               connectNulls

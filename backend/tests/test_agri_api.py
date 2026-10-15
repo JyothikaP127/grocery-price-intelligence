@@ -316,6 +316,37 @@ def test_dashboard_summary_reflects_real_counts(client, db):
     assert isinstance(body["rate_limited_during_last_run"], bool)
 
 
+def test_dashboard_summary_executes_at_most_three_database_round_trips(client, db):
+    """Performance regression test: dashboard_counts() + the ingestion-run
+    lookup used to be 10 separate round trips (one per metric, plus a
+    redundant second fetch of agri_ingestion_runs). Conditional aggregation
+    collapsed this to 3 — one for the observations table, one for the crawl
+    checkpoint table, one for the latest ingestion run. Counts actual SQL
+    executions via SQLAlchemy's event hook rather than asserting a specific
+    query's shape, so it catches any future regression back to N separate
+    round trips regardless of how the queries are written."""
+    from sqlalchemy import event
+
+    _seed_agri_data(db)
+    engine = db.get_bind()
+    statements = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        resp = client.get("/agri/dashboard/summary")
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+    assert resp.status_code == 200
+    assert len(statements) <= 3, (
+        f"expected at most 3 DB round trips for /agri/dashboard/summary, saw {len(statements)}:\n"
+        + "\n---\n".join(statements)
+    )
+
+
 # ---------------------------------------------------------------------------
 # Ingestion-state messaging (never-ingested / running / partial / failed —
 # the Phase 8 production follow-up: the dashboard previously always

@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { AgriWatchlistProvider } from "./context/AgriWatchlistContext";
+import { AgriDashboardSummaryProvider } from "./context/AgriDashboardSummaryContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { MainLayout } from "./layouts/MainLayout";
 import { Spinner } from "./components/Spinner";
@@ -42,44 +43,46 @@ const LEGACY_GROCERY_PATHS = [
 export default function App() {
   return (
     <AuthProvider>
-      <AgriWatchlistProvider>
-        <Routes>
-          <Route element={<MainLayout />}>
-            {/* Agricultural Market Intelligence is the entire public site. */}
-            <Route path="/" element={<AgriDashboardPage />} />
-            <Route path="/agri" element={<Navigate to="/" replace />} />
-            <Route path="/agri/markets" element={<AgriMarketsPage />} />
-            <Route path="/agri/markets/:id" element={<AgriMarketDetailPage />} />
-            <Route path="/agri/commodities" element={<AgriCommoditiesPage />} />
-            <Route path="/agri/commodities/:id" element={<AgriCommodityDetailPage />} />
-            <Route path="/agri/compare" element={<AgriComparePage />} />
-            <Route
-              path="/agri/history"
-              element={
-                <Suspense fallback={<Spinner label="Loading chart..." />}>
-                  <AgriPriceHistoryPage />
-                </Suspense>
-              }
-            />
+      <AgriDashboardSummaryProvider>
+        <AgriWatchlistProvider>
+          <Routes>
+            <Route element={<MainLayout />}>
+              {/* Agricultural Market Intelligence is the entire public site. */}
+              <Route path="/" element={<AgriDashboardPage />} />
+              <Route path="/agri" element={<Navigate to="/" replace />} />
+              <Route path="/agri/markets" element={<AgriMarketsPage />} />
+              <Route path="/agri/markets/:id" element={<AgriMarketDetailPage />} />
+              <Route path="/agri/commodities" element={<AgriCommoditiesPage />} />
+              <Route path="/agri/commodities/:id" element={<AgriCommodityDetailPage />} />
+              <Route path="/agri/compare" element={<AgriComparePage />} />
+              <Route
+                path="/agri/history"
+                element={
+                  <Suspense fallback={<Spinner label="Loading chart..." />}>
+                    <AgriPriceHistoryPage />
+                  </Suspense>
+                }
+              />
 
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
 
-            {/* Account-only. */}
-            <Route element={<ProtectedRoute />}>
-              <Route path="/profile" element={<ProfilePage />} />
-              <Route path="/agri/watchlist" element={<AgriWatchlistPage />} />
+              {/* Account-only. */}
+              <Route element={<ProtectedRoute />}>
+                <Route path="/profile" element={<ProfilePage />} />
+                <Route path="/agri/watchlist" element={<AgriWatchlistPage />} />
+              </Route>
+
+              {/* Legacy grocery URLs redirect to the agri homepage. */}
+              {LEGACY_GROCERY_PATHS.map((path) => (
+                <Route key={path} path={path} element={<Navigate to="/" replace />} />
+              ))}
+
+              <Route path="*" element={<NotFoundPage />} />
             </Route>
-
-            {/* Legacy grocery URLs redirect to the agri homepage. */}
-            {LEGACY_GROCERY_PATHS.map((path) => (
-              <Route key={path} path={path} element={<Navigate to="/" replace />} />
-            ))}
-
-            <Route path="*" element={<NotFoundPage />} />
-          </Route>
-        </Routes>
-      </AgriWatchlistProvider>
+          </Routes>
+        </AgriWatchlistProvider>
+      </AgriDashboardSummaryProvider>
     </AuthProvider>
   );
 }

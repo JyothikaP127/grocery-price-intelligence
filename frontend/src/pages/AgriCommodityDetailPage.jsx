@@ -57,15 +57,15 @@ export function AgriCommodityDetailPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
-      <Link to="/agri/commodities" className="text-sm text-gray-500 hover:text-emerald-700">
+      <Link to="/agri/commodities" className="text-sm text-leaf-900/50 hover:text-leaf-700">
         ← All commodities
       </Link>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900">{commodity?.name ?? "Commodity"}</h1>
+          <h1 className="text-xl font-semibold text-leaf-900">{commodity?.name ?? "Commodity"}</h1>
           {commodity && (
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-leaf-900/50">
               {commodity.market_count} market{commodity.market_count === 1 ? "" : "s"} reporting
             </p>
           )}
@@ -86,7 +86,7 @@ export function AgriCommodityDetailPage() {
         {!loading && !error && result && result.observations.length > 0 && (
           <>
             <AgriPriceTable observations={result.observations} showMarket showCommodity={false} />
-            <div className="mt-4 flex items-center justify-between text-sm text-gray-600">
+            <div className="mt-4 flex items-center justify-between text-sm text-leaf-900/60">
               <span>
                 Showing {offset + 1}–{Math.min(offset + PAGE_SIZE, result.total)} of {result.total}
               </span>
@@ -95,7 +95,7 @@ export function AgriCommodityDetailPage() {
                   type="button"
                   disabled={!hasPrev}
                   onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
-                  className="rounded-md border border-gray-300 px-3 py-1.5 font-medium text-gray-700 disabled:opacity-40"
+                  className="rounded-md border border-cream-300 px-3 py-1.5 font-medium text-leaf-900/70 disabled:opacity-40"
                 >
                   Previous
                 </button>
@@ -103,7 +103,7 @@ export function AgriCommodityDetailPage() {
                   type="button"
                   disabled={!hasNext}
                   onClick={() => setOffset((o) => o + PAGE_SIZE)}
-                  className="rounded-md border border-gray-300 px-3 py-1.5 font-medium text-gray-700 disabled:opacity-40"
+                  className="rounded-md border border-cream-300 px-3 py-1.5 font-medium text-leaf-900/70 disabled:opacity-40"
                 >
                   Next
                 </button>
@@ -114,10 +114,10 @@ export function AgriCommodityDetailPage() {
       </div>
 
       <div className="mt-6 flex flex-wrap gap-4 text-sm">
-        <Link to={`/agri/compare?commodity_id=${commodityId}`} className="font-medium text-emerald-700 hover:underline">
+        <Link to={`/agri/compare?commodity_id=${commodityId}`} className="font-medium text-leaf-700 hover:underline">
           Compare across markets →
         </Link>
-        <Link to={`/agri/history?commodity_id=${commodityId}`} className="font-medium text-emerald-700 hover:underline">
+        <Link to={`/agri/history?commodity_id=${commodityId}`} className="font-medium text-leaf-700 hover:underline">
           View price history →
         </Link>
       </div>

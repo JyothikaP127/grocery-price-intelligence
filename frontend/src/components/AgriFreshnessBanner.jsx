@@ -26,7 +26,7 @@ export function AgriFreshnessBanner({ className = "" }) {
 
   if (!freshness.latest_observation_date) {
     return (
-      <div className={`rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 ${className}`}>
+      <div className={`rounded-lg border border-cream-200 bg-cream-100 px-3 py-2 text-xs text-leaf-900/60 ${className}`}>
         No agricultural observations have been loaded into this deployment yet — there is no "latest date" to
         show. This is reported market data retrieved periodically from the upstream source — never real-time.
       </div>
@@ -38,7 +38,9 @@ export function AgriFreshnessBanner({ className = "" }) {
   return (
     <div
       className={`rounded-lg border px-3 py-2 text-xs ${
-        freshness.is_stale ? "border-amber-200 bg-amber-50 text-amber-800" : "border-gray-200 bg-gray-50 text-gray-600"
+        freshness.is_stale
+          ? "border-turmeric-200 bg-turmeric-50 text-turmeric-700"
+          : "border-cream-200 bg-cream-100 text-leaf-900/60"
       } ${className}`}
     >
       Latest available mandi data: <strong>{formatDate(freshness.latest_observation_date)}</strong>

@@ -30,11 +30,11 @@ export function LoginPage() {
 
   return (
     <div className="flex items-center justify-center px-4 py-16">
-      <div className="w-full max-w-sm rounded-xl border border-gray-200 bg-white p-8 shadow-sm">
-        <h1 className="mb-6 text-xl font-semibold text-gray-900">Log in</h1>
+      <div className="w-full max-w-sm rounded-xl border border-cream-200 bg-white p-8 shadow-sm">
+        <h1 className="mb-6 text-xl font-semibold text-leaf-900">Log in</h1>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="login-email" className="mb-1 block text-sm font-medium text-gray-700">
+            <label htmlFor="login-email" className="mb-1 block text-sm font-medium text-leaf-900/70">
               Email
             </label>
             <input
@@ -44,11 +44,11 @@ export function LoginPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-md border border-cream-300 px-3 py-2 text-sm focus:border-leaf-500 focus:outline-none"
             />
           </div>
           <div>
-            <label htmlFor="login-password" className="mb-1 block text-sm font-medium text-gray-700">
+            <label htmlFor="login-password" className="mb-1 block text-sm font-medium text-leaf-900/70">
               Password
             </label>
             <input
@@ -58,7 +58,7 @@ export function LoginPage() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-md border border-cream-300 px-3 py-2 text-sm focus:border-leaf-500 focus:outline-none"
             />
           </div>
           {error && (
@@ -69,14 +69,14 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="w-full rounded-md bg-leaf-600 px-4 py-2 text-sm font-medium text-white hover:bg-leaf-700 disabled:opacity-50"
           >
             {submitting ? "Logging in..." : "Log in"}
           </button>
         </form>
-        <p className="mt-4 text-center text-sm text-gray-500">
+        <p className="mt-4 text-center text-sm text-leaf-900/50">
           No account?{" "}
-          <Link to="/register" className="font-medium text-emerald-700 hover:underline">
+          <Link to="/register" className="font-medium text-leaf-700 hover:underline">
             Register
           </Link>
         </p>

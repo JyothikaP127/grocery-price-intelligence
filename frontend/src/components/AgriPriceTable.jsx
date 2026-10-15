@@ -11,7 +11,7 @@ export function AgriPriceTable({ observations, showMarket = true, showCommodity 
     <div className="overflow-x-auto">
       <table className="w-full min-w-[640px] border-collapse text-sm">
         <thead>
-          <tr className="border-b border-gray-200 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+          <tr className="border-b border-cream-200 text-left text-xs font-semibold uppercase tracking-wide text-leaf-900/50">
             {showCommodity && <th className="py-2 pr-3">Commodity</th>}
             {showMarket && <th className="py-2 pr-3">Market</th>}
             <th className="py-2 pr-3">Variety / Grade</th>
@@ -22,31 +22,31 @@ export function AgriPriceTable({ observations, showMarket = true, showCommodity 
             <th className="py-2"></th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100">
+        <tbody className="divide-y divide-cream-100">
           {observations.map((obs) => (
-            <tr key={obs.id} className={obs.is_anomalous ? "bg-amber-50/40" : ""}>
+            <tr key={obs.id} className={obs.is_anomalous ? "bg-turmeric-50/60" : ""}>
               {showCommodity && (
-                <td className="py-2 pr-3 font-medium text-gray-900">
-                  <Link to={`/agri/commodities/${obs.commodity.id}`} className="hover:text-emerald-700 hover:underline">
+                <td className="py-2 pr-3 font-medium text-leaf-900">
+                  <Link to={`/agri/commodities/${obs.commodity.id}`} className="hover:text-leaf-700 hover:underline">
                     {obs.commodity.name}
                   </Link>
                 </td>
               )}
               {showMarket && (
                 <td className="py-2 pr-3">
-                  <Link to={`/agri/markets/${obs.market.id}`} className="hover:text-emerald-700 hover:underline">
+                  <Link to={`/agri/markets/${obs.market.id}`} className="hover:text-leaf-700 hover:underline">
                     {obs.market.name}
                   </Link>
                 </td>
               )}
-              <td className="py-2 pr-3 text-gray-600">
+              <td className="py-2 pr-3 text-leaf-900/60">
                 {obs.variety || "—"}
                 {obs.grade ? ` / ${obs.grade}` : ""}
               </td>
-              <td className="py-2 pr-3 text-gray-600">{formatDate(obs.arrival_date)}</td>
-              <td className="py-2 pr-3 text-right text-gray-700">{formatPrice(obs.min_price)}</td>
-              <td className="py-2 pr-3 text-right text-gray-700">{formatPrice(obs.max_price)}</td>
-              <td className="py-2 pr-3 text-right font-semibold text-gray-900">{formatPrice(obs.modal_price)}</td>
+              <td className="py-2 pr-3 text-leaf-900/60">{formatDate(obs.arrival_date)}</td>
+              <td className="py-2 pr-3 text-right text-leaf-900/70">{formatPrice(obs.min_price)}</td>
+              <td className="py-2 pr-3 text-right text-leaf-900/70">{formatPrice(obs.max_price)}</td>
+              <td className="py-2 pr-3 text-right font-semibold text-leaf-900">{formatPrice(obs.modal_price)}</td>
               <td className="py-2">{obs.is_anomalous && <AnomalyBadge reason={obs.anomaly_reason} />}</td>
             </tr>
           ))}
