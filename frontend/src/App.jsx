@@ -47,7 +47,7 @@ export default function App() {
         <AgriWatchlistProvider>
           <Routes>
             <Route element={<MainLayout />}>
-              {/* Agricultural Market Intelligence is the entire public site. */}
+              {/* The CropValue agricultural market site is the entire public site. */}
               <Route path="/" element={<AgriDashboardPage />} />
               <Route path="/agri" element={<Navigate to="/" replace />} />
               <Route path="/agri/markets" element={<AgriMarketsPage />} />

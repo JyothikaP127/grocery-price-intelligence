@@ -1,4 +1,26 @@
-# Karnataka Agricultural Market Intelligence
+# CropValue
+
+![CropValue — Explore crop prices. Compare markets. Track trends.](frontend/public/brand/cropvalue-logo.webp)
+
+**Explore crop prices. Compare markets. Track trends.**
+
+CropValue is the public name of this project (formerly "Karnataka Agricultural Market
+Intelligence"; renamed 2026-10-27). The Render hostnames, the repository name and internal package
+names predate the rename and are unchanged; the phase handover documents keep the names used at the
+time.
+
+**Brand assets.** The supplied logo is `frontend/public/logo.png` (2132×738). The website never
+loads it directly. `node scripts/generate-brand-assets.mjs` (run from `frontend/`) derives
+everything else from it, locally in a headless Chromium canvas:
+- `public/brand/cropvalue-mark.webp`: the round emblem with a transparent background (6 KB), used
+  in the navbar, footer and account pages.
+- `public/favicon.ico`, `favicon-16.png` and `favicon-32.png`.
+- `public/apple-touch-icon.png`.
+- `public/brand/cropvalue-logo.webp`: the full logo for this README.
+
+The "CropValue" wordmark on the site is live text in the logo's colours (the `brand` colour group
+in `tailwind.config.js`).
+
 
 A platform for exploring **real** reported wholesale (mandi) prices for
 agricultural commodities across Karnataka's APMC markets: browse markets

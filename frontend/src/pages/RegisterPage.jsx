@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toUserMessage } from "../utils/errorMessage";
 import { useAuth } from "../context/AuthContext";
+import { BrandMark, BrandWordmark } from "../components/BrandLogo";
 
 export function RegisterPage() {
   const { register, login } = useAuth();
@@ -30,6 +31,12 @@ export function RegisterPage() {
   return (
     <div className="flex items-center justify-center px-4 py-16">
       <div className="w-full max-w-sm rounded-xl border border-cream-200 bg-white p-8 shadow-sm">
+        <div className="mb-5 flex flex-col items-center gap-2 text-center">
+          <BrandMark className="h-12 w-12" />
+          <p className="text-sm text-leaf-900/60">
+            Join <BrandWordmark className="text-sm" /> to keep a watchlist of crops and markets.
+          </p>
+        </div>
         <h1 className="mb-6 text-xl font-semibold text-leaf-900">Create an account</h1>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

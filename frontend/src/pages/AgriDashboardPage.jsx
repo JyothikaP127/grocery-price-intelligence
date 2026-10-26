@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { AgriFreshnessBanner } from "../components/AgriFreshnessBanner";
 import { AgriAttribution } from "../components/AgriAttribution";
+import { BRAND_NAME, BrandMark } from "../components/BrandLogo";
 import { Skeleton } from "../components/Skeleton";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { useAgriDashboardSummary } from "../context/AgriDashboardSummaryContext";
@@ -14,7 +15,7 @@ import { describeCoverage, describeIngestionState } from "../utils/ingestionStat
 function FieldsIllustration() {
   return (
     <svg viewBox="0 0 400 140" className="h-full w-full" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <circle cx="340" cy="34" r="26" fill="#f4d784" opacity="0.9" />
+      <circle cx="340" cy="34" r="26" fill="#f2b13c" opacity="0.55" />
       <path d="M0 95 Q 100 60 200 90 T 400 85 V140 H0 Z" fill="#325c2a" opacity="0.55" />
       <path d="M0 115 Q 100 90 200 112 T 400 108 V140 H0 Z" fill="#3d7232" opacity="0.7" />
       <path d="M0 130 Q 100 112 200 128 T 400 126 V140 H0 Z" fill="#4f8f42" />
@@ -113,7 +114,7 @@ export function AgriDashboardPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      <section className="relative overflow-hidden rounded-2xl bg-leaf-800 px-6 py-10 text-white sm:py-14">
+      <section className="relative overflow-hidden rounded-2xl bg-brand-forest px-6 py-10 text-white sm:py-14">
         <div className="absolute inset-0">
           <FieldsIllustration />
         </div>
@@ -129,18 +130,24 @@ export function AgriDashboardPage() {
 
         <div className="relative grid items-center gap-8 lg:grid-cols-[1.1fr_0.9fr]">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-turmeric-100 ring-1 ring-inset ring-white/20">
-              🌾 Real, reported Karnataka mandi data
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-3 text-xs font-medium text-turmeric-100 ring-1 ring-inset ring-white/20">
+              <span className="rounded-full bg-brand-cream p-0.5">
+                <BrandMark className="h-5 w-5" />
+              </span>
+              Real, reported Karnataka mandi data
             </span>
-            <h1 className="mt-4 text-2xl font-bold sm:text-4xl">Karnataka Agricultural Market Intelligence</h1>
+            <h1 className="mt-4 text-2xl font-bold leading-tight sm:text-4xl">
+              Explore crop prices. Compare markets.{" "}
+              <span className="text-brand-gold">Track trends.</span>
+            </h1>
             <p className="mt-3 max-w-xl text-leaf-50">
-              Reported wholesale (mandi) prices for agricultural commodities across Karnataka's APMC markets — not
-              retail or consumer prices, and not a live feed.
+              {BRAND_NAME} brings together reported wholesale (mandi) prices for agricultural commodities across
+              Karnataka's APMC markets — not retail or consumer prices, and not a live feed.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 to="/agri/markets"
-                className="rounded-full bg-terracotta-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-terracotta-600"
+                className="rounded-full bg-brand-terracotta px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-terracotta-dark"
               >
                 Explore markets →
               </Link>

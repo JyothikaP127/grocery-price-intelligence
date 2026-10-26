@@ -1,30 +1,12 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { BrandLogo } from "./BrandLogo";
 
 const navLinkClass = ({ isActive }) =>
   `rounded-md px-3 py-2 text-sm font-medium ${
     isActive ? "bg-leaf-100 text-leaf-800" : "text-leaf-900/70 hover:bg-cream-100 hover:text-leaf-900"
   }`;
-
-function LeafMark() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0 text-leaf-600" aria-hidden="true">
-      <path
-        fill="currentColor"
-        d="M20 4c-7 0-14 3-16 11C2.5 20 4 20.5 5.5 20 13 18 20 14 20 4Z"
-        opacity="0.9"
-      />
-      <path
-        fill="none"
-        stroke="#fdfbf6"
-        strokeWidth="1.1"
-        strokeLinecap="round"
-        d="M18 6c-5 5-9 8-12.5 11.5"
-      />
-    </svg>
-  );
-}
 
 export function Navbar() {
   const { status, user, logout } = useAuth();
@@ -40,9 +22,8 @@ export function Navbar() {
   return (
     <header className="border-b border-cream-200 bg-cream-50/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
-        <Link to="/" className="flex shrink-0 items-center gap-2 text-lg font-bold text-leaf-800">
-          <LeafMark />
-          Agri Market Intelligence
+        <Link to="/" className="flex shrink-0 items-center rounded-md" aria-label="CropValue — home">
+          <BrandLogo markClassName="h-8 w-8 sm:h-9 sm:w-9" wordmarkClassName="text-xl sm:text-2xl" />
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { apiClient } from "../api/client";
 import { toUserMessage } from "../utils/errorMessage";
 import { useAuth } from "../context/AuthContext";
+import { BrandMark } from "../components/BrandLogo";
 
 export function ProfilePage() {
   const { user, logout, refreshProfile } = useAuth();
@@ -35,7 +36,13 @@ export function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-md px-4 py-16">
-      <h1 className="text-xl font-semibold text-leaf-900">Your profile</h1>
+      <div className="flex items-center gap-3">
+        <BrandMark className="h-10 w-10" />
+        <div>
+          <h1 className="text-xl font-semibold text-leaf-900">Your profile</h1>
+          <p className="text-sm text-leaf-900/60">Your CropValue account</p>
+        </div>
+      </div>
 
       <dl className="mt-6 space-y-2 text-sm">
         <div className="flex justify-between">

@@ -3,13 +3,27 @@ export default {
   content: ["./index.html", "./src/**/*.{js,jsx}"],
   theme: {
     extend: {
-      // Karnataka Agricultural Market Intelligence palette: cream (base
+      // CropValue palette: cream (base
       // surfaces), leaf green (primary brand/action — replaces the old
       // bare emerald-*), turmeric yellow (warm accents/highlights), and a
       // restrained terracotta (used sparingly — small accents/badges, not
       // large surfaces). Semantic names so future palette tweaks are a
       // config edit, not a find-replace across every component.
       colors: {
+        // CropValue logo colours (sampled from public/logo.png): forest green
+        // wordmark, fresh/sprout greens of the fields, golden sun, warm
+        // terracotta "Value". Used for brand surfaces (logo, wordmark, hero
+        // accents, footer); the semantic palette below stays for the UI.
+        brand: {
+          forest: "#1f5130",
+          "forest-dark": "#163d24",
+          fresh: "#5f9040",
+          sprout: "#a0c050",
+          gold: "#f2b13c",
+          terracotta: "#b0601f",
+          "terracotta-dark": "#8f4c17",
+          cream: "#fdfcf8",
+        },
         cream: {
           50: "#fdfbf6",
           100: "#faf3e6",
